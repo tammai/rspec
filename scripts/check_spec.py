@@ -402,6 +402,9 @@ def main():
         for name in ref.get("accounts") or []:
             if not re.fullmatch(r"[A-Z0-9_]+", str(name)):
                 E(f"rspec.json: reference.run.accounts entry '{name}' must be a name like MEMBER (read from ACCEPT_ACCOUNT_MEMBER)")
+        if ref.get("ui_login", "header") not in ("header", "form"):
+            E(f"rspec.json: reference.run.ui_login {ref.get('ui_login')!r} must be 'header' (ACCEPT_ACCOUNT_<NAME>) or "
+              "'form' (ACCEPT_LOGIN_<NAME>, username:password)")
         if kind == "local" and not ref.get("start"): E("rspec.json: reference.run.start is empty; a local reference needs its start command")
         for problem in adapter_problems(ref): E(problem)
     if not modernize and cfg.get("code"):

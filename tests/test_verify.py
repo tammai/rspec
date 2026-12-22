@@ -331,6 +331,18 @@ class Verify(unittest.TestCase):
                 self.assertNotIn("Traceback", r.stderr)
             self.assertEqual(path.read_text(encoding="utf-8"), damaged)
 
+    def test_a_test_the_bundle_would_refuse_is_not_run(self):
+        for body, word in ((LIST.replace("/api/tasks,", '"/api/tasks?next=https://tracker.example/x",'), "URL"),
+                           (LIST + "# password: hunter2\n", "secret")):
+            r = self.record("F-TSK-02.AC3.yaml", body)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertIn("the bundle check refuses", r.stderr)
+            self.assertIn("F-TSK-02.AC3.yaml line", r.stderr)
+            self.assertIn(word, r.stderr)
+        self.assertFalse((self.root / "docs" / "verify" / "runs.jsonl").exists())
+        ok = self.record("F-TSK-02.AC3.yaml", LIST + "# data: https://example.com/a, password: process.env.ACCEPT_LOGIN_MEMBER\n")
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
     def test_playwright_gets_the_test_path_as_an_escaped_pattern(self):
         bin_dir = Path(tempfile.mkdtemp())
         out = bin_dir / "argv.txt"
@@ -414,6 +426,7 @@ class Verify(unittest.TestCase):
     def test_reference_run_rules(self):
         for fields, needle in (({"kind": "url", "writes": True}, "writes"),
                                ({"base_url_env": "BASE_URL"}, "ACCEPT_"),
+                               ({"ui_login": "password"}, "ui_login"),
                                ({"adapter": {"base_url_env": "ACCEPT_ADAPTER_URL"}}, "adapter.start"),
                                ({"adapter": {"start": "x", "base_url_env": "ACCEPT_BASE_URL"}}, "adapter.base_url_env"),
                                ({"base_url_env": "ACCEPT_REF_URL", "adapter": {"start": "x", "base_url_env": "ACCEPT_BASE_URL"}},
