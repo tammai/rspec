@@ -5,12 +5,13 @@ Usage: verify_report.py [project-root | spec-folder]
        verify_report.py [project-root | spec-folder] --note <criterion ID> <outcome> "<reason>"
        verify_report.py [project-root | spec-folder] --plan [--scope mvp|full] [--only <feature or criterion IDs>]
 Reads <spec>/verify/runs.jsonl (verify_run.py) and <spec>/verify/outcomes.jsonl (--note: the judge's and the
-seeder's calls). On the latest build of a criterion's latest test, with its current text: three passes in a row and
-no failure → level 2; a pass and a failure → flaky. Writes <spec>/verify/levels.json (check_spec.py puts level 2
-into the lock), <spec>/acceptance/manifest.json (contracts C4, level 2 tests only;
-an entry marked `visibility: hidden` is kept as is and counts as level 2) and <spec>/verify/summary.md.
+seeder's calls, each for the criterion's text at the time). On the latest build of a criterion's latest test, with
+its current text: three passes in a row and no failure → level 2; a pass and a failure → flaky. Writes
+<spec>/verify/levels.json (check_spec.py puts level 2 into the lock), <spec>/acceptance/manifest.json (contracts C4,
+level 2 tests only; an entry marked `visibility: hidden` is kept as is and counts as level 2 while the criterion's
+text is the one the last report saw) and <spec>/verify/summary.md.
 """
-import hashlib, json, sys
+import argparse, hashlib, json, sys
 from datetime import datetime, timezone
 from rspec_lib import open_layout, criteria, priorities, in_scope, not_in_reference, contracts
 
@@ -52,50 +53,51 @@ def share(n, total):
     return f"{round(100 * n / total)}%" if total else "—"
 
 
-def note(spec, args):
-    if len(args) != 3 or args[1] not in OUTCOMES:
-        sys.exit("usage: --note <criterion ID> <" + "|".join(OUTCOMES) + "> \"<reason>\"")
+def note(spec, cid, outcome, reason):
+    sha = {c[0]: c[2] for c in criteria(spec)}.get(cid)
+    if sha is None:
+        sys.exit(f"ERROR {cid}: no such criterion in the stories")
     log = spec / "verify" / "outcomes.jsonl"
     log.parent.mkdir(exist_ok=True)
     with open(log, "a", encoding="utf-8") as f:
-        f.write(json.dumps({"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                            "criterion": args[0], "outcome": args[1], "reason": args[2]}) + "\n")
-    print(f"noted {args[0]}: {args[1]}")
+        f.write(json.dumps({"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "criterion": cid,
+                            "text_sha256": sha, "outcome": outcome, "reason": reason}) + "\n")
+    print(f"noted {cid}: {outcome}")
 
 
-def hidden_criteria(bundle):
-    """Criteria whose test product-rebuild's holdout split moved out of the bundle: level 2, recorded elsewhere."""
+def outcomes_now(spec, crits):
+    """{criterion: its latest outcome}, without one noted for a text the criterion no longer has: the reason was
+    about the old wording. A line with no text hash (written before notes carried one) counts as before."""
+    sha = {c[0]: c[2] for c in crits}
+    latest = {o["criterion"]: o for o in read_jsonl(spec / "verify" / "outcomes.jsonl")}
+    return {c: o for c, o in latest.items() if o.get("text_sha256") in (None, sha.get(c))}
+
+
+def previous_manifest(bundle):
+    """(every entry of the manifest as it is on disk, the hidden ones among them). product-rebuild's holdout split
+    moves a hidden entry's test out of the bundle; the entry is its record."""
     p = bundle / "manifest.json"
     try:
         tests = (json.loads(p.read_text(encoding="utf-8")).get("tests") or []) if p.exists() else []
-        return {t["criterion"] for t in tests if t.get("visibility") == "hidden"}
+        return tests, [t for t in tests if t.get("visibility") == "hidden" and t["criterion"] and t["path"]]
     except (ValueError, AttributeError, KeyError, TypeError) as e:
-        sys.exit(f"ERROR acceptance/manifest.json is not a readable manifest ({e!r}); restore it from git")
+        sys.exit(f"ERROR acceptance/manifest.json is not a readable manifest ({e!r}); restore it from git, or delete "
+                 "it to rebuild it from the run log (hidden entries are lost)")
 
 
-def opt(name):
-    """The value after option `name`, None when absent; exits when the option is given with no value."""
-    if any(a.startswith(name + "=") for a in sys.argv):
-        sys.exit(f"ERROR write {name} <value>, not {name}=<value>")
-    if name not in sys.argv:
-        return None
-    i = sys.argv.index(name) + 1
-    if i >= len(sys.argv) or sys.argv[i].startswith("--") or not sys.argv[i].strip(" ,"):
-        sys.exit(f"ERROR {name} needs a value")
-    return sys.argv[i]
-
-
-def plan(spec, cfg):
+def plan(spec, cfg, args):
     """Print, without writing anything, the criteria /rspec:verify should record, grouped by feature (one recorder
     each). Verify scope is --scope, else rspec.json verify_scope, else mvp: Later criteria are recorded when a slice
     builds them. --only names features or criteria of any priority but Drop and lists them all; otherwise criteria
     already at level 2 or whose latest outcome is a level 1 reason are skipped. A criterion whose test the holdout
     hid is never listed: an open test for it would put the hidden test where builders read. Nor is a criterion of
     a feature the reference lacks (Origin without `ref`), whatever --only names: the reference cannot show it."""
-    scope = opt("--scope") or cfg.get("verify_scope") or "mvp"
+    scope = args.scope or cfg.get("verify_scope") or "mvp"
     if scope not in ("mvp", "full"):
         sys.exit(f"ERROR verify scope '{scope}' must be mvp or full")
-    only = [i.strip() for i in (opt("--only") or "").split(",") if i.strip()]
+    only = [i for i in ",".join(args.only or []).replace(",", " ").split()]
+    if args.only is not None and not only:
+        sys.exit("ERROR --only needs a value")
     prio = priorities(spec)
     crits = criteria(spec)
     known = {c[0] for c in crits} | set(prio)
@@ -103,9 +105,9 @@ def plan(spec, cfg):
     if unknown:
         sys.exit(f"ERROR --only: no such feature or criterion: {', '.join(unknown)}")
     runs = read_jsonl(spec / "verify" / "runs.jsonl")
-    latest = {o["criterion"]: o for o in read_jsonl(spec / "verify" / "outcomes.jsonl")}  # as main() reads them
-    reasons = {c for c, o in latest.items() if o.get("outcome") in ("unrecordable", "unseedable", "read-only reference")}
-    hidden = hidden_criteria(spec / "acceptance")
+    reasons = {c for c, o in outcomes_now(spec, crits).items()
+               if o.get("outcome") in ("unrecordable", "unseedable", "read-only reference")}
+    hidden = {t["criterion"] for t in previous_manifest(spec / "acceptance")[1]}
     wanted = {"MVP", "Later"} if scope == "full" else {"MVP"}
     absent = not_in_reference(spec, cfg)
     features, skipped = {}, {"level-2": 0, "hidden": 0, "reason": 0, "not-in-reference": 0}
@@ -132,39 +134,67 @@ def plan(spec, cfg):
     print(json.dumps({"scope": scope, "only": only, "features": features, "skipped": skipped}, indent=2))
 
 
+def arguments():
+    p = argparse.ArgumentParser(allow_abbrev=False, description="Levels, acceptance manifest and report from the verify run log.")
+    p.add_argument("root", nargs="?", default=".", help="project root or spec folder (default: the current folder)")
+    p.add_argument("--note", nargs=3, metavar=("ID", "OUTCOME", "REASON"),
+                   help="record a call on one criterion; OUTCOME is one of: " + ", ".join(OUTCOMES))
+    p.add_argument("--plan", action="store_true", help="print the criteria to record, write nothing")
+    p.add_argument("--scope", help="with --plan: mvp or full")
+    p.add_argument("--only", nargs="+", metavar="ID", help="with --plan: feature or criterion IDs, comma or space separated")
+    args = p.parse_args()
+    if args.note and args.note[1] not in OUTCOMES:
+        p.error("--note: outcome '" + args.note[1] + "' must be one of: " + ", ".join(OUTCOMES))
+    return args
+
+
+def previous_levels(spec):
+    """{criterion: text hash} of the last report's level 2 criteria, None when there is no readable levels.json."""
+    try:
+        data = json.loads((spec / "verify" / "levels.json").read_text(encoding="utf-8"))["criteria"]
+        return {c: v.get("text_sha256") for c, v in data.items()}
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return None
+
+
 def main():
-    pos = [a for i, a in enumerate(sys.argv[1:], 1)
-           if not a.startswith("--") and sys.argv[i - 1] not in ("--scope", "--only")]
-    layout, cfg = open_layout(pos[0] if pos else ".")
+    args = arguments()
+    layout, cfg = open_layout(args.root)
     if layout is None:
         sys.exit("ERROR no rspec.json found")
     spec = layout.spec
-    if "--note" in sys.argv:
-        return note(spec, sys.argv[sys.argv.index("--note") + 1:])
-    if "--plan" in sys.argv:
-        return plan(spec, cfg)
+    if args.note:
+        return note(spec, *args.note)
+    if args.plan:
+        return plan(spec, cfg, args)
     run_cfg = (cfg.get("reference") or {}).get("run") or {}
     prio = priorities(spec)
     scoped = set(in_scope(prio, cfg))
     runs = read_jsonl(spec / "verify" / "runs.jsonl")
-    outcomes = {o["criterion"]: o for o in read_jsonl(spec / "verify" / "outcomes.jsonl")}
+    crits = criteria(spec)
+    outcomes = outcomes_now(spec, crits)
     bundle = spec / "acceptance"
-    # product-rebuild's holdout split moves these files out of the bundle; their entries are its record, kept as is
-    try:
-        prior = json.loads((bundle / "manifest.json").read_text(encoding="utf-8")) if (bundle / "manifest.json").exists() else {}
-        hidden = [t for t in prior.get("tests") or [] if t.get("visibility") == "hidden"]
-        hidden_test = {}
-        for t in hidden:
-            hidden_test.setdefault(t["criterion"], {"test": "acceptance/" + t["path"]})
-    except (ValueError, AttributeError, KeyError, TypeError) as e:
-        sys.exit(f"ERROR acceptance/manifest.json is not a readable manifest ({e!r}); restore it from git")
-    rows, absent, beyond = [], not_in_reference(spec, cfg), 0
-    for cid, _, sha, _, _ in criteria(spec):
+    prior, hidden = previous_manifest(bundle)
+    hidden_test = {}
+    for t in hidden:
+        hidden_test.setdefault(t["criterion"], {"test": "acceptance/" + t["path"]})
+    # A hidden test cannot be run here, so its level 2 rests on the last report: once the criterion's text is no
+    # longer the one that report saw (an amend, a hand edit), the hidden test proves the old wording only.
+    seen = previous_levels(spec)
+    rows, absent, beyond, warnings = [], not_in_reference(spec, cfg), 0, []
+    for cid, _, sha, _, _ in crits:
         fid = cid.split(".AC")[0]
         if fid in scoped and fid in absent:
             beyond += 1
         elif fid in scoped:
-            st, last = ("level-2", hidden_test[cid]) if cid in hidden_test else status(cid, sha, runs, spec)
+            if cid in hidden_test:
+                st, last = ("level-2" if seen is None or seen.get(cid) == sha else "hidden-stale"), hidden_test[cid]
+                opened = sorted({r["test"] for r in runs if r["criterion"] == cid and (spec / r["test"]).exists()})
+                warnings += [f"{t}: {cid} has a hidden test, so this open test is left out of the manifest and "
+                             "counts for nothing; delete it (builders must not read a hidden criterion's test)"
+                             for t in opened]
+            else:
+                st, last = status(cid, sha, runs, spec)
             rows.append({"id": cid, "feature": fid, "module": fid.split("-")[1], "mvp": prio.get(fid) == "MVP",
                          "sha": sha, "status": st, "last": last})
 
@@ -185,7 +215,10 @@ def main():
                       "last_green": {"timestamp": green["ts"], "target": "reference"}, "normalize": []})
     errors = []
     if bundle.is_dir():
-        (bundle / "manifest.json").write_text(json.dumps({"contracts": contracts.VERSION, "tests": tests + hidden},
+        # Entries keep the place they had, so a re-run with nothing new leaves the committed file as it was.
+        was = {(t.get("criterion"), t.get("path")): n for n, t in enumerate(prior)}
+        tests = sorted(tests + hidden, key=lambda t: was.get((t["criterion"], t["path"]), len(prior)))
+        (bundle / "manifest.json").write_text(json.dumps({"contracts": contracts.VERSION, "tests": tests},
                                                          indent=2) + "\n", encoding="utf-8")
         away = {f"{t['criterion']}: {t['path']} not found" for t in hidden}
         errors = [m for s, m in contracts.check_bundle(str(bundle)) if s == "error" and m not in away]
@@ -213,6 +246,12 @@ def main():
     for title, items in sections.items():
         out += ["", f"## {title}", ""] + ([f"- {r['id']}: {r['last']['test']} ({r['last']['detail'] or r['status']})"
                                            for r in items] or ["- none"])
+    stale = [r for r in rows if r["status"] == "hidden-stale"]
+    if stale:
+        out += ["", "## Hidden test, text changed (not level 2)", "",
+                "The criterion's text changed after its test was hidden, so that test proves the old wording. The "
+                "test is outside this bundle and cannot be re-recorded here: re-draw the holdout (product-rebuild), "
+                "then run `/rspec:verify --only <ID>`.", ""] + [f"- {r['id']}: {r['last']['test']}" for r in stale]
     disputes = [o for o in outcomes.values() if o["outcome"] in ("spec-wrong", "test-wrong", "unrecordable")]
     out += ["", "## Disputes", ""] + ([f"- {o['criterion']}: {o['outcome']}, {o['reason']}" for o in disputes] or ["- none"])
     level1 = [o for o in outcomes.values() if o["outcome"] in ("unrecordable", "unseedable", "read-only reference")]
@@ -221,6 +260,8 @@ def main():
     (spec / "verify" / "summary.md").write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"{spec / 'verify' / 'summary.md'} level 2: {len(level2)} of {len(rows)} in scope, "
           f"MVP {share(sum(1 for r in mvp if r['status'] == 'level-2'), len(mvp))}")
+    for w in warnings:
+        print("WARN  " + w)
     for e in errors:
         print("ERROR acceptance/" + e)
     sys.exit(1 if errors else 0)

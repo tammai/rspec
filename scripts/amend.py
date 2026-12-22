@@ -7,7 +7,7 @@ Usage: amend.py [project-root | spec-folder] <criterion ID> --text "<Given …, 
        add --finding <finding-v1 file> to answer a finding (sdlc spec question, bug-hunter spec gap)
 Checks the new text against contracts C1 before writing anything, keeps the ID (a new criterion gets the next unused
 number), drops the criterion to level 0 (audit and verify levels and, with --test, the recorded test), adds a
-changelog line, and regenerates the lock with check_spec.py. Names `/rspec:verify --only <feature>` when a reference
+changelog line, and regenerates the lock with check_spec.py. Names `/rspec:verify --only <criterion>` when a reference
 is configured.
 """
 import json, re, subprocess, sys
@@ -125,7 +125,7 @@ def main():
     print(check.stdout.rstrip())
     if ((cfg.get("reference") or {}).get("run") or {}).get("kind") in ("local", "url") \
             and fid not in not_in_reference(layout.spec, cfg):
-        print(f"next: /rspec:verify --only {fid}")
+        print(f"next: /rspec:verify --only {cid}")
     sys.exit(check.returncode)
 
 

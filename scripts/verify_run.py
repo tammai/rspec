@@ -115,7 +115,9 @@ def run_once(runner, path, env):
     exe = shutil.which(tool)
     if not exe:
         return "not run", f"{tool} is not installed", ""
-    cmd = [exe, "playwright", "test", str(path)] if runner == "playwright" else [exe, "test", str(path)]
+    # Playwright reads the argument as a regular expression on the file's path, so a Windows path's backslashes
+    # would be escapes; it also tries each file's forward-slash form, which this matches on every platform.
+    cmd = [exe, "playwright", "test", re.escape(path.as_posix())] if runner == "playwright" else [exe, "test", str(path)]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     out = (proc.stdout + proc.stderr).strip()
     return ("pass" if proc.returncode == 0 else "fail"), out[-TAIL:], out
