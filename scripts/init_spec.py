@@ -3,19 +3,23 @@
 
 Usage: init_spec.py [project-root] [--layout auto|single|monorepo] [--name <working name>]
                     [--track rspec|modernize] [--strategy rewrite|strangler|refactor]
+                    [--breadth reference|landscape]
 
 single:   the spec in docs/, contracts beside it, ADRs in docs/decisions/, CHANGELOG.md at the root.
 monorepo: sdlc's layout: the spec in docs/specs/<name>/, contracts in packages/api-contract/v1/,
           ADRs in docs/adr/, the spec's changelog inside its folder.
+breadth:  reference (default) specs the one product; landscape also draws on its alternatives and the rebuild's own design.
 auto (default): monorepo when .sdlc/config.json lists packages, or packages/api-contract/ or apps/ exists.
 Prints JSON: layout, paths, created, updated and kept files.
 """
 import json, re, shutil, sys
 from pathlib import Path
-from rspec_lib import TEMPLATES, SINGLE_PATHS, monorepo_paths, pin_lock_lf
+from rspec_lib import TEMPLATES, SINGLE_PATHS, BREADTHS, monorepo_paths, pin_lock_lf
 
 
 def option(name, default=None):
+    if any(a.startswith(name + "=") for a in sys.argv) or sys.argv[-1] == name:
+        print(f"ERROR write {name} <value>"); sys.exit(2)
     if name in sys.argv:
         i = sys.argv.index(name)
         if i + 1 < len(sys.argv):
@@ -40,8 +44,11 @@ def slug(name):
 
 def main():
     positional = [a for i, a in enumerate(sys.argv[1:], 1)
-                  if not a.startswith("--") and sys.argv[i - 1] not in ("--layout", "--name", "--track", "--strategy")]
+                  if not a.startswith("--") and sys.argv[i - 1] not in ("--layout", "--name", "--track", "--strategy", "--breadth")]
     root = Path(positional[0] if positional else ".")
+    breadth = option("--breadth", "reference")
+    if breadth not in BREADTHS:
+        print(f"ERROR --breadth '{breadth}' must be reference or landscape"); sys.exit(2)
     layout = option("--layout", "auto")
     if layout == "auto":
         layout = "monorepo" if is_monorepo(root) else "single"
@@ -73,11 +80,14 @@ def main():
     cfg_path = spec / "rspec.json"
     if cfg_path.exists():
         kept.append(cfg_path.relative_to(root).as_posix())
+        if "--breadth" in sys.argv:
+            print(f"note: {kept[-1]} exists and keeps its breadth; /rspec:init widens an existing spec", file=sys.stderr)
     else:
         cfg = json.loads((TEMPLATES / "rspec.json").read_text(encoding="utf-8-sig"))
         cfg["paths"] = paths
         cfg["working_name"] = option("--name", "")
         cfg["track"] = option("--track", "rspec")
+        cfg["breadth"] = breadth
         if cfg["track"] == "modernize":
             cfg["strategy"] = option("--strategy", "rewrite")
             cfg["goal"] = "production"

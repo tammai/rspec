@@ -13,7 +13,7 @@ is configured.
 import json, re, subprocess, sys
 from datetime import date
 from pathlib import Path
-from rspec_lib import open_layout, stories, contracts
+from rspec_lib import open_layout, stories, not_in_reference, contracts
 
 SCRIPTS = Path(__file__).resolve().parent
 ID_PREFIX = re.compile(r"^(\s*[-*] (?:\[[ xX]\] )?\*\*[^*]+\*\*)")
@@ -123,7 +123,8 @@ def main():
 
     check = subprocess.run([sys.executable, str(SCRIPTS / "check_spec.py"), pos[0]], capture_output=True, text=True)
     print(check.stdout.rstrip())
-    if ((cfg.get("reference") or {}).get("run") or {}).get("kind") in ("local", "url"):
+    if ((cfg.get("reference") or {}).get("run") or {}).get("kind") in ("local", "url") \
+            and fid not in not_in_reference(layout.spec, cfg):
         print(f"next: /rspec:verify --only {fid}")
     sys.exit(check.returncode)
 

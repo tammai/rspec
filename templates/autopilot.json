@@ -3,6 +3,9 @@
   "track": "rspec",
   "goal": "learn",
   "scope": "full",
+  "breadth": "reference",
+  "alternatives": "auto",
+  "alternatives_max": 5,
   "focus": [],
   "working_name": "",
   "lang": "en",
@@ -19,6 +22,7 @@
   "rules": {
     "read_oss_code": true,
     "features": "approve-as-proposed",
+    "landscape": "adopt-recommended",
     "mvp_max": 25,
     "retire_used_features": false,
     "adrs": "accept-recommended",

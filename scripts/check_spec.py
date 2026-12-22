@@ -9,9 +9,10 @@ import hashlib, json, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
 from contract_checks import check_domain, check_bodies, server_set_not_readonly
+from landscape_checks import check_landscape
 from rspec_lib import (STAGES, PRIORITIES, STATUSES, ID_RE, FILE_ID_RE, TEMPLATES, open_layout, feature_rows, adapter_problems,
                        stories, dependencies, find_cycles, feature_refs, contract_files, adr_statuses,
-                       build_slices, GOALS, md_table, readiness_open, parked_decisions, in_scope,
+                       build_slices, GOALS, md_table, readiness_open, parked_decisions, in_scope, not_in_reference,
                        slice_criteria, SDLC_MAX_CRITERIA, SLICE_BUDGET, pin_lock_lf)
 
 sys.path.insert(0, str(TEMPLATES.parent / "contracts" / "v1"))
@@ -152,6 +153,9 @@ def check_departures(docs, story_map, handoff, E, W):
     texts = [(p.name, text) for p, text, _ in story_map.values()]
     if (docs / "features.md").exists():
         texts.append(("features.md", (docs / "features.md").read_text(encoding="utf-8-sig")))
+    if (docs / "landscape.md").is_file():
+        # an undecodable ledger is reported by check_landscape; here only its D- links matter
+        texts.append(("landscape.md", (docs / "landscape.md").read_bytes().decode("utf-8-sig", "replace")))
     report_unlisted(texts, lambda text: re.findall(r"\bD-\d{3,}\b", text), known, "departures.yaml", E)
     by_criterion = {}
     for d in entries:
@@ -427,7 +431,7 @@ def main():
             W(f"research/{p.name}: contains an email address ({hits[0]}); remove personal data before committing")
 
     # features.md
-    feats = {}
+    feats, added = {}, not_in_reference(docs, cfg)
     for n, cells in feature_rows(docs):
         fid = cells[0]
         mm = ID_RE.match(fid)
@@ -438,7 +442,8 @@ def main():
         reason = cells[5] if len(cells) > 5 else ""
         if prio not in PRIORITIES: E(f"features.md:{n} {fid} priority '{prio}' must be MVP/Later/Drop")
         if prio == "Drop" and not reason: E(f"features.md:{n} {fid} is Drop without a reason")
-        elif prio == "Drop" and not re.search(r"→\s*D-\d{3,}\s*$", reason):
+        elif prio == "Drop" and fid not in added and not re.search(r"→\s*D-\d{3,}\s*$", reason):
+            # a feature the reference never had can be dropped without differing from it
             (E if si >= 5 else W)(f"features.md:{n} {fid} is Drop without a → D-<nnn> link; features approval writes a "
                                   "departures.yaml entry for each Drop (contracts C5)")
         feats[fid] = prio
@@ -450,6 +455,7 @@ def main():
     if cfg.get("verify_scope") not in (None, "full", "mvp"):
         E(f"rspec.json: verify_scope '{cfg.get('verify_scope')}' must be 'full' or 'mvp'")
     scoped = in_scope(feats, cfg)
+    check_landscape(docs, cfg, codes, feats, scoped, si, E, W)
 
     # stories
     story_map = stories(docs)

@@ -23,6 +23,9 @@ Useful, fits the product, but the core loop works without it. Typical: advanced 
 ## Modernize track
 The labels keep their names but mean: **MVP** = must work in the new system before cutover (parity); **Later** = rebuilt after cutover; **Drop** = retired, with a reason (unused per analytics, superseded, replaced by another feature). Default to MVP for anything users rely on today: a missing feature at cutover is a regression. Retiring a used feature is a product decision; flag it for the user.
 
+## Landscape specs
+Origin does not decide priority. A feature adopted from an alternative or designed for the rebuild is MVP by the same four tests above, and usually Later: the reference's core loop works without it. Count it against the same MVP size. Whether a candidate becomes a feature at all is decided first, in `landscape.md` (synthesis.md).
+
 ## Goal adjustments
 - `goal = production`: the rebuild will serve real users. MVP also includes what they need to trust it: account security (password reset, lockout, sessions), roles and permissions, an audit trail for sensitive actions, data export and account deletion, and notifications the core loop relies on. SSO/SAML, SCIM and data residency stay Later unless the target customers need them or they are in `focus`. Drop features only for scope, never to skip security or privacy.
 - `goal = personal-use`: favour features the user will actually use daily; drop collaboration features if they will use it alone.

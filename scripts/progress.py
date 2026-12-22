@@ -10,7 +10,9 @@ import json, re, sys
 from pathlib import Path
 from rspec_lib import (STAGES, TEMPLATES, open_layout, priorities, stories, dependencies, build_order, adr_statuses,
                        build_slices, sdlc_status, readiness_open, parked_decisions, in_scope,
-                       slice_criteria, SDLC_MAX_CRITERIA, criteria)
+                       slice_criteria, SDLC_MAX_CRITERIA, criteria,
+                       alternative_codes, not_in_reference)
+from landscape_checks import alt_files, alt_research, candidates, undecided
 
 NEXT = {"init": "discover", "discovered": "features", "features-approved": "stories",
         "stories": "tech", "tech": "handoff", "handoff": "check"}
@@ -38,6 +40,14 @@ def triage_pending(docs, stage, prio, scoped, story_map):
     return out
 
 
+def landscape_research(docs, cfg):
+    """`alt:<CODE>` for each alternative with no research file, then `gaps`; [] unless the spec is a landscape."""
+    if cfg.get("breadth") != "landscape":
+        return []
+    out = [f"alt:{c}" for c in alternative_codes(cfg) if not alt_research(docs, c)]
+    return out if (docs / "research" / "gaps.md").exists() else out + ["gaps"]
+
+
 def verify_pending(docs, cfg, scoped):
     """What /rspec:verify still has to do: `decide` (no reference kind yet), the module codes holding a criterion in
     verify scope with no run and no outcome yet, then `report`; [] once verify/summary.md exists or the reference
@@ -54,7 +64,7 @@ def verify_pending(docs, cfg, scoped):
             touched |= {json.loads(l)["criterion"] for l in p.read_text(encoding="utf-8").splitlines() if l.strip()}
     prio = priorities(docs)
     wanted = {"MVP", "Later"} if cfg.get("verify_scope") == "full" else {"MVP"}
-    scoped = set(scoped)
+    scoped = set(scoped) - not_in_reference(docs, cfg)
     todo = [c[0] for c in criteria(docs) if c[0] not in touched
             and c[0].split(".AC")[0] in scoped and prio.get(c[0].split(".AC")[0]) in wanted]
     return list(dict.fromkeys(c.split("-")[1] for c in todo)) or ["report"]
@@ -82,8 +92,10 @@ def main():
         if not codes:
             pending = ["module-map"]
         else:
-            names = [p.name.lower() for p in (docs / "research").glob("*.md")]
-            pending = [c for c in codes if not any(n.startswith(c.lower() + "-") for n in names)] or ["screens"]
+            names = [p.name.lower() for p in (docs / "research").glob("*.md") if p not in alt_files(docs)]
+            pending = [c for c in codes if not any(n.startswith(c.lower() + "-") for n in names)]
+            # the alternatives and the rebuild's own candidates are researched against the finished module research
+            pending = pending or landscape_research(docs, cfg) or ["screens"]
     elif nxt == "features":
         pending = ["approval"] if cfg.get("pipeline", {}).get("status") == "awaiting-approval" else ["features"]
     elif nxt == "stories":
@@ -102,7 +114,10 @@ def main():
     elif nxt == "handoff" and not (docs / "audit" / "summary.md").exists():
         # the audit runs between tech and handoff; it is done when its summary exists
         nxt = "audit"
-        pending = [p for p in ("facts", "coverage", "consistency") if not (docs / "audit" / f"{p}.md").exists()] or ["summary"]
+        parts = ["facts", "coverage", "consistency"]
+        if cfg.get("breadth") == "landscape" or cfg.get("goal") == "production":
+            parts.append("completeness")
+        pending = [p for p in parts if not (docs / "audit" / f"{p}.md").exists()] or ["summary"]
     elif nxt == "handoff" and verify_pending(docs, cfg, scoped):
         # verify runs between the audit and handoff; `reference.run.kind: none` skips it
         nxt, pending = "verify", verify_pending(docs, cfg, scoped)
@@ -143,6 +158,13 @@ def main():
         untriaged = triage_pending(docs, stage, prio, scoped, story_map)
         if untriaged:
             nxt, pending = "triage", untriaged
+    if stage in STAGES and STAGES.index(stage) >= 1 and cfg.get("breadth") == "landscape":
+        # a spec widened after discovery: research what is new, then (once features are approved) decide its candidates
+        open_candidates = undecided(docs, candidates(docs, cfg, lambda m: None))
+        if landscape_research(docs, cfg):
+            nxt, pending = "discover", landscape_research(docs, cfg)
+        elif open_candidates and STAGES.index(stage) >= 2:
+            nxt, pending = "triage", open_candidates
     if nxt == "check" and cfg.get("pipeline", {}).get("status") == "done":
         nxt, pending = "done", []
     parked = parked_decisions(docs)

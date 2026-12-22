@@ -4,6 +4,43 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- **Landscape specs.** A spec no longer has to stop at the one product it describes. With `breadth: landscape` in
+  `rspec.json` (asked by `/rspec:init`, or `--breadth landscape`), the spec starts from the reference product and
+  also draws on its alternatives and on its own design:
+  - `/rspec:init` finds the alternatives (competing products and open-source projects, at most 6) and records them
+    in `rspec.json` → `alternatives`. It also takes a kind of product instead of a name and proposes the reference.
+  - `/rspec:discover` runs one new `landscape-scout` agent per alternative and the new `gap-analyst` agent, after
+    the module research. Each finding is a candidate with an ID: `C-<CODE>-<nn>` in `research/alt-<code>-<name>.md`,
+    `C-OWN-<nn>` in `research/gaps.md`.
+  - `/rspec:features` decides every candidate in the new `<spec>/landscape.md` (adopt or skip, with a reason, by
+    `references/synthesis.md`) and gives each feature an `Origin` (`ref`, an alternative's code, `own`). Replacing
+    the reference's behaviour is a departure (`→ D-<nnn>`). The user approves the decisions with the feature list.
+  - `check_spec.py` checks the alternatives, every Origin, every candidate ID, and that each candidate has a
+    decision that agrees with the features it names.
+  - `/rspec:verify` leaves out features the reference lacks (`skipped.not-in-reference` in the plan, a line in the
+    summary); they no longer count against the level 2 target.
+  - Stories, contracts, ADRs and the fact-check read the alternative a feature came from; the consistency audit
+    checks that adopted features still make one product.
+  - `/rspec:pipeline` drives a spec widened after discovery: `progress.py` reports `discover` with `alt:<CODE>` or
+    `gaps` pending, then `triage` with the undecided candidate IDs.
+  - `scorecard.py` prints the features by origin, and leaves own-design criteria out of the `[inferred]` share.
+  - A Drop row of a feature the reference never had (Origin without `ref`) needs no departure link.
+  - At most 6 alternatives; a module may not use the code `ALT` in a landscape spec.
+- **Completeness audit.** `/rspec:audit` runs the `gap-analyst` in audit mode for a landscape spec and for goal
+  `production`: it checks the finished spec against `references/completeness-checklist.md` and writes
+  `<spec>/audit/completeness.md`. `progress.py` lists `completeness` among the audit's pending parts for those
+  specs.
+
+### Changed
+
+- A spec without `breadth` is `reference` and behaves as before; `init_spec.py` writes `reference` unless
+  `--breadth landscape` is given, and now refuses `--breadth=x` and a missing value. `templates/features.md` gains an `Origin` column, read by its header, so older
+  tables without it still parse.
+- An audit already under way on a goal `production` spec gains the `completeness` part; a finished audit
+  (`audit/summary.md` exists) is not reopened.
+
 ## [0.15.1] - 2026-11-17
 
 ### Fixed

@@ -32,6 +32,9 @@ For each module also capture:
 - Usage: whether the feature is still used (analytics, logs); unused features are Drop candidates.
 - Open-source product: also note editions and feature flags (community vs enterprise directories), so the feature list says which edition each feature belongs to.
 
+## Alternatives (a landscape spec)
+An alternative is researched after the reference's modules, against their research files, so it records only what the reference lacks or does differently. Use the same sources in the same order of trust, for that product. Add two things the reference research does not have: its technical approach (for the ADRs' alternatives) and what its own users complain about. See synthesis.md.
+
 ## Confidence tags
 Tag every factual line:
 - `[docs]` stated in official docs or changelog
@@ -40,6 +43,8 @@ Tag every factual line:
 - `[inferred]` deduced, not confirmed. Say from what. A claim that something does not exist is `[inferred]` unless it names where it was searched (writing-rules.md)
 - `[3p]` from a third-party source
 - `[code]` read in the product's source (modernize, or `code: true` in the rspec track); add `path:line`, and for an open-source repo the commit it was read at (`repo@abc1234 path:line`)
+
+In a landscape spec the tags keep their meaning for whichever product the Sources name: `[docs]` on a fact about an alternative means that alternative's official docs. A published standard (WCAG, an RFC, OWASP ASVS) is `[3p]`.
 
 Every research file ends with a **Sources** list (title + URL + date accessed).
 

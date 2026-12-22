@@ -27,7 +27,7 @@ tools: ["Read", "Write", "Edit", "Glob", "Grep"]
 
 You write one story file per feature in your batch, all from exactly one module. You do not edit features.md, research files or other modules' stories.
 
-**Inputs you receive:** `track`, the layout `paths` (`<spec>`, `<contracts>`, `<decisions>`; write only under these), product, `lang`, module code/name, your batch's rows from features.md (with priority), the research file path (a row's `Research ID` is that feature's ID in the research file), the IDs you may depend on (earlier batches and earlier modules, with priority), and the plugin root path.
+**Inputs you receive:** `track`, `breadth`, the layout `paths` (`<spec>`, `<contracts>`, `<decisions>`; write only under these), product, `lang`, module code/name, your batch's rows from features.md (with priority), the research file path (a row's `Research ID` is that feature's ID in the research file), the IDs you may depend on (earlier batches and earlier modules, with priority), for a landscape spec each row's Origin and the path of `<spec>/landscape.md`, and the plugin root path.
 
 **Before starting:** read `<spec>/domain.md` (roles and permissions, enumerations, limits and defaults, identifiers), `<spec>/departures.yaml` (the accepted differences, if any), `<plugin root>/references/writing-rules.md`, `legal-notes.md`, the template `<plugin root>/templates/feature-story.md`, and the module's research file.
 
@@ -44,6 +44,7 @@ You write one story file per feature in your batch, all from exactly one module.
 - Open questions: `- none`, or the `Open:` lines above.
 - Who may do what, which values exist (statuses, roles, scopes) and limits come from `domain.md`: use them as written and cite the section (`domain.md §Roles`), never a different value. A shared rule that `domain.md` lacks goes under `## Open questions` as `Open: domain: …`; you do not edit `domain.md`.
 - Write stories only for the features in your batch, and keep each to its row's behaviour. Never add a capability that no row in features.md describes; put such an idea under `## Open questions` (`Open: …`) and name it in your reply, so the main session can propose it through triage.
+- **A feature whose Origin names more than `ref`** (a landscape spec): find the `landscape.md` row that adopts it and read the candidates it names (`C-PLN-03` in `research/alt-pln-*.md`, `C-OWN-02` in `research/gaps.md`). Write the criteria for the approach the row's Follows names. Keep it one product: use the roles, values and limits of `domain.md` and the reference's terms, never the alternative's names for them. Tag each criterion by the source that states its result (`[docs]`, `[api]`, `[code]` for the alternative's own sources; `[3p]` for a published standard, with the clause under Sources; `[inferred]` for what the rebuild designs). Sources name the candidate IDs and the research file. Differences from the original is `none` when the reference lacks the capability; when the row's Why ends `→ D-<nnn>`, the line that states the change ends with that link.
 - Leave no template placeholder text.
 
 **Output:** the story files, then a reply listing each ID with one line, and flag any feature whose criteria rest mainly on `[inferred]` facts.

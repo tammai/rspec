@@ -26,6 +26,7 @@ Drive the reverse spec to a finished, checked spec, across as many sessions as i
 | empty or `continue` | Start, or resume from the checkpoint |
 | `<product>` | Start a new spec for that product (only if no spec exists); asks for the track |
 | `--track rspec\|modernize` | Choose the track up front |
+| `--breadth reference\|landscape` | Choose the breadth up front: the one product, or the product plus its alternatives and the rebuild's own design |
 | `pause` | Pause: save the checkpoint, keep the run's settings, end the turn |
 | `stop` | Stop: end this run and clear `stop_after`; a later run starts fresh from the saved stage |
 | `status` | Report the checkpoint and pending work; change nothing |
@@ -36,7 +37,7 @@ Plain words count too: "pause", "stop here", "carry on", "resume" in the user's 
 
 ## Where things stand
 
-The truth is on disk. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/progress.py .` at the start of every turn of this skill, and after each unit of work. It prints JSON with `stage`, `next` (the step to run), `pending` (what that step still has to do: module codes, MVP feature IDs, tech areas, `module-map`, `screens`, `adrs`, `approval`, `decide`, `report`, `adr-approval`, `build-plan`, `claude-md`, feature IDs for `triage`, slice numbers for `build`, readiness categories for `readiness`, `check`) and, while building with sdlc, `slices` (each slice's features, its sdlc feature and that feature's sdlc status) and the saved `pipeline` checkpoint.
+The truth is on disk. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/progress.py .` at the start of every turn of this skill, and after each unit of work. It prints JSON with `stage`, `next` (the step to run), `pending` (what that step still has to do: module codes, then in a landscape spec `alt:<CODE>` for each alternative still to research and `gaps`, MVP feature IDs, tech areas, `module-map`, `screens`, `adrs`, `approval`, `decide`, `report`, `adr-approval`, `build-plan`, `claude-md`, feature IDs for `triage`, slice numbers for `build`, readiness categories for `readiness`, `check`) and, while building with sdlc, `slices` (each slice's features, its sdlc feature and that feature's sdlc status) and the saved `pipeline` checkpoint.
 
 The checkpoint lives in `<spec>/rspec.json`:
 
@@ -64,9 +65,9 @@ Write it whenever status changes and after each batch of subagents returns, so a
 
 ## Loop
 
-1. Run the next step's skill with the Skill tool: `rspec:discover`, `rspec:features`, `rspec:stories`, `rspec:tech`, `rspec:audit`, `rspec:verify`, `rspec:handoff` or `rspec:check`. `verify` comes after the audit: with `pending` `decide` it asks once whether to verify against a running reference (`reference.run.kind` `none` skips it); its pending units are module codes still to record, then `report`. When `next` is `triage` (a priority changed after its stage), run `rspec:features` with `triage` and the `pending` IDs. `build` and `readiness` are not skills; they are handled in the sections below. Pass the `pending` list and say it is a resume, so the skill does only the pending units and leaves finished files alone.
+1. Run the next step's skill with the Skill tool: `rspec:discover`, `rspec:features`, `rspec:stories`, `rspec:tech`, `rspec:audit`, `rspec:verify`, `rspec:handoff` or `rspec:check`. `verify` comes after the audit: with `pending` `decide` it asks once whether to verify against a running reference (`reference.run.kind` `none` skips it); its pending units are module codes still to record, then `report`. When `next` is `triage` (a priority changed after its stage, or a landscape candidate has no decision yet), run `rspec:features` with `triage` and the `pending` IDs (feature IDs, or candidate IDs `C-…`). When `next` is `discover` at a stage past `init` (a spec widened to a landscape, `pending` `alt:<CODE>` or `gaps`), run `rspec:discover` with `landscape`. `build` and `readiness` are not skills; they are handled in the sections below. Pass the `pending` list and say it is a resume, so the skill does only the pending units and leaves finished files alone.
 2. After each batch of subagents: update `last` and `updated`.
-3. When the step's skill finishes: confirm with `progress.py` that the stage advanced, and run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_spec.py .`. If errors remain after one fix attempt, set `status` to `paused`, show the errors and end the turn. A `tech is stale` warning means the stories changed after tech: run `rspec:tech` for the changed stories before the audit, verify or handoff.
+3. When the step's skill finishes: confirm with `progress.py` that the stage advanced (`rspec:discover` with `landscape` and a triage leave the stage as it is: confirm instead that `next` moved on; right after `discover landscape` the check reports each new candidate as `has no decision`, which the triage that follows settles, so that is not a reason to pause), and run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_spec.py .`. If errors remain after one fix attempt, set `status` to `paused`, show the errors and end the turn. A `tech is stale` warning means the stories changed after tech: run `rspec:tech` for the changed stories before the audit, verify or handoff.
 4. If the user has asked to pause or stop, or the finished stage equals `stop_after`, apply Pause/Stop below. Otherwise continue with the next step.
 
 ## Autopilot
@@ -74,7 +75,7 @@ Write it whenever status changes and after each batch of subagents returns, so a
 Unattended mode, for a product you know well or a second run. Started by `--autopilot`, or by "run it unattended / autopilot" in plain words.
 
 **Before anything runs, collect every answer in one round**, so nothing waits on the user later:
-- If a rules file is given (default `rspec-autopilot.json` at the project root, template `${CLAUDE_PLUGIN_ROOT}/templates/autopilot.json`), read it. Otherwise ask with AskUserQuestion, up to 4 questions per call, in as few calls as possible: track, product, goal, scope, deploy target, focus, stack, layout (a rules file may also pin `modules`, a list of module names, so repeat runs share one split); for modernize the repos, current stack, drivers and strategy; then the rules below.
+- If a rules file is given (default `rspec-autopilot.json` at the project root, template `${CLAUDE_PLUGIN_ROOT}/templates/autopilot.json`), read it. Otherwise ask with AskUserQuestion, up to 4 questions per call, in as few calls as possible: track, product, goal, scope, breadth and the alternatives (a list, or `"auto"` with `alternatives_max`), deploy target, focus, stack, layout (a rules file may also pin `modules`, a list of module names, so repeat runs share one split); for modernize the repos, current stack, drivers and strategy; then the rules below.
 - In a headless session (`claude -p`) nothing can be asked: if the rules file is missing or lacks the product or track, stop at once and list what is missing. A missing `deploy` is recorded as "undecided" and parked: the stack ADR then says which targets its choice fits.
 - If `build_engine` is `sdlc`, do not set up sdlc before the run: sdlc setup scaffolds a stack, and the stack comes from the finished spec (the accepted stack ADR). The spec runs through handoff first; the build stage then pauses once for `/sdlc:setup` (see Build with sdlc). A `stack` in the rules is a preference the stack ADR weighs, not a decision. Never run sdlc setup unattended.
 - Save the answers in `rspec.json` as `"autopilot": {"enabled": true, "rules": {…}}` (after init has created it) and create `<spec>/autopilot-log.md` from `${CLAUDE_PLUGIN_ROOT}/templates/autopilot-log.md`.
@@ -84,6 +85,7 @@ Unattended mode, for a product you know well or a second run. Started by `--auto
 | Rule | Gate | Values |
 |---|---|---|
 | `read_oss_code` | init: clone an open-source product's code | `true` / `false` |
+| `landscape` | features approval, landscape decisions | `adopt-recommended`: keep the adopt and skip decisions as proposed; a replacement of the reference's behaviour is written as a `proposed` departure and parked. `reference-only`: skip every candidate |
 | `features`, `mvp_max`, `retire_used_features` | features approval | `approve-as-proposed`: approve the list if MVP ≤ `mvp_max`; above it, cut the lowest-value MVP features to Later until it fits, each logged. Modernize: a feature that still has users is never retired unless `retire_used_features` is true; otherwise keep it MVP and park it |
 | `verify`, `reference` | verify, after the audit | `verify`: `true` records against the reference described in `reference` (the `reference.run` block of `rspec.json`; account and URL values stay in environment variables); `false` sets `reference.run.kind` to `none` |
 | `adrs` | ADR approval in handoff | `accept-recommended`: accept each ADR's recommended decision. `park`: leave them Proposed and stop before the build plan |
@@ -140,7 +142,7 @@ If the user interrupts mid-turn and says nothing else, treat it as pause.
 ## Finish
 
 After `rspec:check` at stage `handoff` (and, with sdlc, after the last slice), set `status` to `done` and reply with:
-- counts: modules, features (MVP / Later / Drop), stories, operations and schemas, ADRs. Take every count from the files (the `check_spec.py` summary line, or by counting rows and files yourself), never from a subagent's reply;
+- counts: modules, features (MVP / Later / Drop; in a landscape spec also by origin, from `scorecard.py`'s `origin:` line, and the landscape rows adopted and skipped), stories, operations and schemas, ADRs. Take every count from the files (the `check_spec.py` summary line, or by counting rows and files yourself), never from a subagent's reply;
 - the build slices from `<spec>/build-plan.md` and, with sdlc, which shipped; otherwise how to start building slice 1;
 - with goal `production`: the readiness checklist status (all checked, with evidence) or the open items;
 - check result (zero errors; list warnings);
