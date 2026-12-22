@@ -84,7 +84,7 @@ Unattended mode, for a product you know well or a second run. Started by `--auto
 
 | Rule | Gate | Values |
 |---|---|---|
-| `read_oss_code` | init: clone an open-source product's code | `true` / `false` |
+| `read_oss_code` | init: clone an open-source product's code (the reference's, and each open-source alternative's) with `clone_source.py` | `true` / `false` |
 | `landscape` | features approval, landscape decisions | `adopt-recommended`: keep the adopt and skip decisions as proposed; a replacement of the reference's behaviour is written as a `proposed` departure and parked. `reference-only`: skip every candidate |
 | `features`, `mvp_max`, `retire_used_features` | features approval | `approve-as-proposed`: approve the list if MVP ≤ `mvp_max`; above it, cut the lowest-value MVP features to Later until it fits, each logged. Modernize: a feature that still has users is never retired unless `retire_used_features` is true; otherwise keep it MVP and park it |
 | `verify`, `reference` | verify, after the audit | `verify`: `true` records against the reference described in `reference` (the `reference.run` block of `rspec.json`; account and URL values stay in environment variables); `false` sets `reference.run.kind` to `none` |

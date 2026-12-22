@@ -187,6 +187,14 @@ class Landscape(unittest.TestCase):
             p = json.loads(run("progress.py", root).stdout)
             self.assertEqual((p["next"], len(p["pending"]), "completeness" in p["pending"]), ("audit", parts, parts == 4), cfg)
 
+    def test_the_features_stage_coverage_report_does_not_count_as_the_audits(self):
+        files = {"openapi.json": "{}", "schemas/issue.schema.json": "{}", "api.md": "x", "data-model.md": "x", "nfr.md": "x",
+                 "decisions/0001-stack.md": "- Status: Proposed", "audit/coverage.md": "coverage: 88% (7 of 8), important missing: 0\nmode: features\n"}
+        root = project(stage="tech", files=files)
+        self.assertIn("coverage", json.loads(run("progress.py", root).stdout)["pending"])
+        (root / "docs" / "audit" / "coverage.md").write_text("coverage: 90% (9 of 10), important missing: 0\nmode: audit\n", encoding="utf-8")
+        self.assertNotIn("coverage", json.loads(run("progress.py", root).stdout)["pending"])
+
     def test_verify_leaves_out_features_the_reference_lacks(self):
         stories = {f"{i}-x.md": story(i) for i in ("F-ISS-01", "F-ISS-02", "F-ISS-03")}
         root = landscape("tech", config={"reference": {"run": {"kind": "local", "start": "run"}}})
