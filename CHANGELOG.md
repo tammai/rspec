@@ -16,6 +16,8 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 - Every script prints its usage for `-h` or `--help` and runs nothing. `audit_sample.py --help` used to draw a
   new sample over the old one, which left the audit's verdicts without their criteria.
 - `/rspec:audit <part>` draws the fact-check sample only when the fact-check is one of the parts.
+- The recorder keeps its scratch files in `<spec>/verify/fail-output/`; they used to be left in the system's
+  temporary folder, which a headless session may not clean.
 - `verify_run.py` runs nothing when the test holds a line the bundle check refuses (a URL that is not example
   data, a secret) and names the line. A recorder used to find out after the test was in the manifest and edit
   it there; the recorder is now told such a test changes only through `/rspec:amend --test`.

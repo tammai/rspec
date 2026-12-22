@@ -43,4 +43,6 @@ The test asserts exactly the criterion's `then`, with its example data: the valu
 - `not run`: report the reason (a missing tool, an unset variable); never count it as a pass.
 - `ERROR … the bundle check refuses` (a URL that is not example data, or a secret, on the line named): nothing ran. Fix that line and run again; this does not count as an attempt. A test already listed in `acceptance/manifest.json` is never edited here: it changes only through `/rspec:amend <ID> --test`.
 
+**Scratch files:** a probe script or a page dump you write while working goes in `<spec>/verify/fail-output/` (git-ignored, and deleted when verify ends), never in a system temporary folder: a headless session may not delete files outside the project, so they would stay behind. The saved browser state is the one exception.
+
 **Reply:** one line per criterion: `green`, `flaky`, `disputed <test path>`, `unrecordable <reason>`, `blocked <reason>` (a seed outside the contract) or `not done` (stopped after about 40 steps). After exit 3, keep the lines for criteria you already finished (a `disputed` one still needs its judge), mark the rest `not done`, and end with `stopped: <reference or adapter> unreachable`: the main session restarts the one named instead of launching another recorder. Report no counts or shares: `verify_report.py` computes them.
