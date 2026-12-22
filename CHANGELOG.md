@@ -4,6 +4,8 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
 ### Added
 
 - `scripts/clone_source.py <repository URL> <folder>` clones an open-source product's code and prints the commit
