@@ -7,7 +7,7 @@ for two runs, how far they agree: MVP overlap (matched by feature name) and feat
 Exit code 1 if a target is missed. Read-only.
 """
 import re, sys
-from rspec_lib import (TAG_RE, open_layout, origins, not_in_reference, feature_rows, stories, criteria_count, criteria_items, build_slices, slice_criteria,
+from rspec_lib import (help_if_asked, TAG_RE, open_layout, origins, not_in_reference, feature_rows, stories, criteria_count, criteria_items, build_slices, slice_criteria,
                        SDLC_MAX_CRITERIA, SLICE_BUDGET)
 
 TARGETS = {"inferred_max": 0.30, "tagged_min": 0.90, "mvp_overlap_min": 0.80, "count_spread_max": 0.15}
@@ -75,6 +75,7 @@ def overlap(a, b):
 
 
 def main():
+    help_if_asked(__doc__)
     runs = [score(a) for a in sys.argv[1:3]] or [score(".")]
     missed = []
     for r in runs:

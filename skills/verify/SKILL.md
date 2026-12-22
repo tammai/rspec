@@ -20,7 +20,7 @@ When `progress.py` lists `decide`, ask once (AskUserQuestion; under autopilot ta
 
 - `kind`: `local` (a copy you run, e.g. an open-source product in Docker), `url` (a hosted product you may only read) or `none` (no verify: every criterion stays at level 1 or below, and the report says so).
 - `base_url_env`: the environment variable holding the base URL, `ACCEPT_BASE_URL` unless the user names another `ACCEPT_*` one.
-- `accounts`: account names only (`MEMBER`, `ADMIN`); each one's header line lives in `ACCEPT_ACCOUNT_<NAME>` (`Authorization: Bearer …` or `Cookie: sid=…`), set by the user, never written to a file.
+- `accounts`: account names only (`MEMBER`, `ADMIN`); each one's header line lives in `ACCEPT_ACCOUNT_<NAME>` (`Authorization: Bearer …` or `Cookie: sid=…`), set by the user, never written to a file. When the product's pages sign in only through a form (a header line cannot sign a browser in), set `ui_login` to `form`, and the user also sets `ACCEPT_LOGIN_<NAME>` to `username:password` for each account (contracts C4).
 - `writes`: `true` only for `local`. A `url` reference is read-only: criteria that need a write stay level 1 with reason `read-only reference`.
 - `start` / `stop`: for `local`, the commands run from the project root.
 - `adapter` (only for a rebuild whose locked contract is not the reference's API; product-rebuild sets it): `{start, stop, base_url_env}`. The adapter is a pass-through service that serves `<contracts>/openapi.json` by calling the reference. `base_url_env` is its own `ACCEPT_*` variable, never the reference's. HTTP tests then run against the adapter, and `verify_run.py` refuses any test or seed that requests a path `openapi.json` lacks. UI and mobile tests still run against the reference.
@@ -30,7 +30,7 @@ For `url`, repeat the legal note (`${CLAUDE_PLUGIN_ROOT}/references/legal-notes.
 ## 1. Preflight (main session)
 
 1. `local`: run `reference.run.start` from the project root in the background. With an `adapter` (any kind), then run `adapter.start` the same way.
-2. Check that the variable named by `base_url_env` is set and the address answers an HTTP request (with an `adapter`, `adapter.base_url_env` too); check that every `ACCEPT_ACCOUNT_<NAME>` for the listed accounts is set (never print their values).
+2. Check that the variable named by `base_url_env` is set and the address answers an HTTP request (with an `adapter`, `adapter.base_url_env` too); check that every `ACCEPT_ACCOUNT_<NAME>` for the listed accounts is set, and with `ui_login` `form` every `ACCEPT_LOGIN_<NAME>` too (never print their values).
 3. Any failure: stop and name the failing item. Never record against a half-working reference. Under the pipeline, set `status` to `paused`.
 4. The plan: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py . --plan [--scope …] [--only …]` prints the criteria to record, grouped by feature. Verify scope is `--scope`, else `rspec.json` `verify_scope`, else `mvp`: Later criteria are recorded when a slice builds them (`--only <their IDs>`). `scope: full` still writes their stories and the report still counts them. Without `--only`, the plan skips criteria already at level 2 or with a recorded level 1 reason. The plan never lists a criterion of a feature whose Origin has no `ref` (adopted from an alternative or designed for the rebuild; `skipped.not-in-reference`): the reference cannot show it, so it stays below level 2 and the build proves it with its own test. Nothing to record → go to step 5.
 

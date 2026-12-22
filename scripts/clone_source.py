@@ -8,6 +8,7 @@ checkout was already there). One command, so a session that may run only python3
 """
 import json, shutil, subprocess, sys
 from pathlib import Path
+from rspec_lib import help_if_asked
 
 
 def git(*args):
@@ -15,9 +16,10 @@ def git(*args):
 
 
 def main():
+    help_if_asked(__doc__)
     args = sys.argv[1:]
     if len(args) != 2 or any(a.startswith("-") for a in args):
-        print(__doc__.strip()); sys.exit(0 if args in (["-h"], ["--help"]) else 2)
+        print(__doc__.strip()); sys.exit(2)
     url, folder = args[0], Path(args[1]).resolve()
     if not shutil.which("git"):
         sys.exit("ERROR git is not installed; read the code on the repository's web view instead")

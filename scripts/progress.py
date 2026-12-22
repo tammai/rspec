@@ -8,7 +8,7 @@ order. Used by /rspec:pipeline to resume in a new session and by /rspec:handoff.
 """
 import json, re, sys
 from pathlib import Path
-from rspec_lib import (STAGES, TEMPLATES, open_layout, priorities, stories, dependencies, build_order, adr_statuses,
+from rspec_lib import (help_if_asked, STAGES, TEMPLATES, open_layout, priorities, stories, dependencies, build_order, adr_statuses,
                        build_slices, sdlc_status, readiness_open, parked_decisions, in_scope,
                        slice_criteria, SDLC_MAX_CRITERIA, criteria,
                        alternative_codes, not_in_reference)
@@ -81,6 +81,7 @@ def verify_pending(docs, cfg, scoped):
 
 
 def main():
+    help_if_asked(__doc__)
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     layout, cfg = open_layout(args[0] if args else ".")
     if layout is None:

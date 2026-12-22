@@ -36,6 +36,7 @@
       "kind": "none",
       "base_url_env": "ACCEPT_BASE_URL",
       "accounts": [],
+      "ui_login": "header",
       "writes": false,
       "start": "",
       "stop": ""

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from contract_checks import check_domain, check_bodies, server_set_not_readonly
 from landscape_checks import check_landscape
-from rspec_lib import (STAGES, PRIORITIES, STATUSES, ID_RE, FILE_ID_RE, TEMPLATES, open_layout, feature_rows, adapter_problems,
+from rspec_lib import (help_if_asked, STAGES, PRIORITIES, STATUSES, ID_RE, FILE_ID_RE, TEMPLATES, open_layout, feature_rows, adapter_problems,
                        stories, dependencies, find_cycles, feature_refs, contract_files, adr_statuses,
                        build_slices, GOALS, md_table, readiness_open, parked_decisions, in_scope, not_in_reference,
                        slice_criteria, SDLC_MAX_CRITERIA, SLICE_BUDGET, pin_lock_lf)
@@ -363,6 +363,7 @@ def tech_basis(criteria):
 
 
 def main():
+    help_if_asked(__doc__)
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     arg = args[0] if args else "."
     unknown = [a for a in sys.argv[1:] if a.startswith("--") and a not in ("--mark-tech", "--no-lock")]
@@ -402,6 +403,9 @@ def main():
         for name in ref.get("accounts") or []:
             if not re.fullmatch(r"[A-Z0-9_]+", str(name)):
                 E(f"rspec.json: reference.run.accounts entry '{name}' must be a name like MEMBER (read from ACCEPT_ACCOUNT_MEMBER)")
+        if ref.get("ui_login", "header") not in ("header", "form"):
+            E(f"rspec.json: reference.run.ui_login {ref.get('ui_login')!r} must be 'header' (ACCEPT_ACCOUNT_<NAME>) or "
+              "'form' (ACCEPT_LOGIN_<NAME>, username:password)")
         if kind == "local" and not ref.get("start"): E("rspec.json: reference.run.start is empty; a local reference needs its start command")
         for problem in adapter_problems(ref): E(problem)
     if not modernize and cfg.get("code"):

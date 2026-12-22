@@ -17,6 +17,14 @@ ORIGIN_BUILTIN = ("ref", "own")  # the reference product, and designed for the r
 CANDIDATE_RE = re.compile(r"\bC-[A-Z]{2,4}-\d{2,3}\b")
 
 
+def help_if_asked(doc):
+    """Print the script's usage and exit when -h or --help is among the arguments, before anything is read or
+    written: a session that asks a script how it works must not run it."""
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print((doc or "").strip())
+        sys.exit(0)
+
+
 def load_config(docs):
     return json.loads((docs / "rspec.json").read_text(encoding="utf-8-sig"))
 

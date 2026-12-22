@@ -16,7 +16,7 @@ import hashlib, http.client, json, os, re, shutil, ssl, subprocess, sys, urllib.
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
-from rspec_lib import open_layout, criteria, contracts, adapter_problems
+from rspec_lib import help_if_asked, open_layout, criteria, contracts, adapter_problems
 
 RUNNERS = {"http": "http", "e2e": "playwright", "mobile": "maestro", "cli": "cli"}
 TAIL = 300  # runs.jsonl keeps this much of a runner's output; judges read the rest from verify/fail-output/
@@ -97,6 +97,18 @@ def off_contract(path, openapi):
     return None
 
 
+def bundle_problems(path, rel):
+    """The lines of a test the acceptance bundle refuses (contracts C4): a URL that is not example data, a secret.
+    Found before any run, so a test never reaches the manifest in a state that has to be edited afterwards."""
+    out = []
+    for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").split("\n"), 1):
+        if any(not contracts.EXAMPLE_URL.match(line, m.start()) for m in contracts.URL.finditer(line)):
+            out.append(f"{rel} line {n}: a URL that is not example data (example.com, .org or .net)")
+        if contracts._holds_secret(line):
+            out.append(f"{rel} line {n}: a secret (accounts come only from ACCEPT_ACCOUNT_<NAME> and ACCEPT_LOGIN_<NAME>)")
+    return out
+
+
 def run_once(runner, path, env):
     """(result, detail, full output or ""): result is pass, fail or not run."""
     if runner == "http":
@@ -135,6 +147,7 @@ def save_output(spec, name, text):
 
 
 def main():
+    help_if_asked(__doc__)
     args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--times"]
     if len(args) != 2:
         sys.exit("usage: verify_run.py <project-root | spec-folder> <test path relative to the spec> [--times 3]")
@@ -153,6 +166,9 @@ def main():
     sha = {c[0]: c[2] for c in criteria(spec)}.get(cid)
     if sha is None:
         sys.exit(f"ERROR {cid}: no such criterion in the stories")
+    refused = bundle_problems(path, rel)
+    if refused:
+        sys.exit("ERROR nothing was run, the bundle check refuses:\n  " + "\n  ".join(refused))
     run_cfg = (cfg.get("reference") or {}).get("run") or {}
     env = dict(os.environ)
     base_var = run_cfg.get("base_url_env") or "ACCEPT_BASE_URL"
