@@ -12,6 +12,9 @@ TAG_RE = re.compile(r"\[(docs|api|observed|inferred|3p|code)\]")  # confidence t
 ID_RE = re.compile(r"^F-([A-Z]{2,4})-(\d{2,3})$")
 FILE_ID_RE = re.compile(r"^(F-[A-Z]{2,4}-\d{2,3})")
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+BREADTHS = ("reference", "landscape")
+ORIGIN_BUILTIN = ("ref", "own")  # the reference product, and designed for the rebuild; any other token is an alternative's code
+CANDIDATE_RE = re.compile(r"\bC-[A-Z]{2,4}-\d{2,3}\b")
 
 
 def load_config(docs):
@@ -124,6 +127,38 @@ def feature_rows(docs):
 def priorities(docs):
     """{feature ID: priority} in features.md order."""
     return {cells[0]: (cells[4] if len(cells) > 4 else "") for _, cells in feature_rows(docs)}
+
+
+def alternative_codes(cfg):
+    """Codes of the alternatives in rspec.json, in order; an entry without a text code is skipped."""
+    alts = cfg.get("alternatives")
+    return [a["code"] for a in alts if isinstance(a, dict) and isinstance(a.get("code"), str)] \
+        if isinstance(alts, list) else []
+
+
+def origins(docs):
+    """{feature ID: [origin tokens]} from the Origin column of features.md, found by its header;
+    [] for an empty cell, and for every feature when the table has no such column."""
+    f, out, col = docs / "features.md", {}, None
+    if not f.exists():
+        return out
+    for line in f.read_text(encoding="utf-8-sig").splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = table_cells(line)
+        if cells and cells[0] == "ID":
+            col = next((k for k, c in enumerate(cells) if c.lower() == "origin"), None)
+        elif cells and cells[0].startswith("F-"):
+            cell = cells[col] if col is not None and col < len(cells) else ""
+            out[cells[0]] = [t for t in re.split(r"[,\s]+", cell) if t]
+    return out
+
+
+def not_in_reference(docs, cfg):
+    """Feature IDs whose Origin is only `own` or listed alternatives' codes: the reference product does not have
+    them, so nothing recorded against it can prove their criteria. Any other Origin counts as in the reference."""
+    outside = {"own"} | set(alternative_codes(cfg))
+    return {fid for fid, tokens in origins(docs).items() if tokens and set(tokens) <= outside}
 
 
 def in_scope(prio, cfg):

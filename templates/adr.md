@@ -4,7 +4,7 @@
 - Date: <YYYY-MM-DD>
 
 ## Context
-<what the original does, what our constraints/goals are>
+<what the original does, how each surveyed alternative solves the same problem (a landscape spec), what our constraints/goals are>
 
 ## Decision
 <what we will do>

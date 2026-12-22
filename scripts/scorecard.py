@@ -7,7 +7,7 @@ for two runs, how far they agree: MVP overlap (matched by feature name) and feat
 Exit code 1 if a target is missed. Read-only.
 """
 import re, sys
-from rspec_lib import (TAG_RE, open_layout, feature_rows, stories, criteria_count, criteria_items, build_slices, slice_criteria,
+from rspec_lib import (TAG_RE, open_layout, origins, not_in_reference, feature_rows, stories, criteria_count, criteria_items, build_slices, slice_criteria,
                        SDLC_MAX_CRITERIA, SLICE_BUDGET)
 
 TARGETS = {"inferred_max": 0.30, "tagged_min": 0.90, "mvp_overlap_min": 0.80, "count_spread_max": 0.15}
@@ -42,12 +42,23 @@ def score(arg):
     smap = stories(docs)
     crit = [criteria_count(t) for _, t, _ in smap.values()]
     items = [i for _, t, _ in smap.values() for i in criteria_items(t)]
-    tags = [m.group(1) for i in items for m in TAG_RE.finditer(i)]  # criteria only: Differences are [inferred] by rule
+    # criteria only: Differences are [inferred] by rule. Own design is [inferred] by nature, not a guess about the
+    # reference, so features the reference lacks stay out of the inferred share.
+    added = not_in_reference(docs, cfg)
+    tags = [m.group(1) for f, (_, t, _) in smap.items() if f not in added
+            for i in criteria_items(t) for m in TAG_RE.finditer(i)]
     sdlc = (cfg.get("build") or {}).get("engine") == "sdlc"
     budget = SDLC_MAX_CRITERIA if sdlc else SLICE_BUDGET
     slices = build_slices(docs)
     over = [n for n, _, ids in slices if slice_criteria(smap, ids) > budget and len(ids) > 1]
-    return {"path": arg, "modules": len(cfg.get("modules", [])), "features": len(rows), "priority": prio,
+    origin = {"ref": 0, "alternative": 0, "own": 0}
+    dropped = {c[0] for c in rows if len(c) > 4 and c[4] == "Drop"}
+    for fid, tokens in origins(docs).items():
+        if fid in dropped:
+            continue
+        for kind in {t if t in origin else "alternative" for t in tokens}:
+            origin[kind] += 1
+    return {"path": arg, "origin": origin, "modules": len(cfg.get("modules", [])), "features": len(rows), "priority": prio,
             "mvp": [c[2] for c in rows if len(c) > 4 and c[4] == "MVP"], "stories": len(smap),
             "criteria": sum(crit), "criteria_range": [min(crit), max(crit)] if crit else [0, 0],
             "tagged": round(sum(1 for i in items if TAG_RE.search(i)) / len(items), 2) if items else 1.0,
@@ -70,6 +81,10 @@ def main():
         print(f"== {r['path']}")
         print(f"   modules {r['modules']}, features {r['features']} {r['priority']}, stories {r['stories']}, "
               f"criteria {r['criteria']} (per story {r['criteria_range'][0]}-{r['criteria_range'][1]})")
+        if any(r["origin"].values()):
+            o = r["origin"]
+            print(f"   origin: {o['ref']} from the reference, {o['alternative']} from alternatives, {o['own']} own design "
+                  "(Drop left out; a feature drawing on several counts in each)")
         print(f"   tagged criteria {r['tagged']:.0%}, inferred share {r['inferred']:.0%}, slices {r['slices']} (budget {r['budget']}), over budget {len(r['over_budget'])}")
         if r["tagged"] < TARGETS["tagged_min"]:
             missed.append(f"{r['path']}: tagged criteria {r['tagged']:.0%} < {TARGETS['tagged_min']:.0%}")
