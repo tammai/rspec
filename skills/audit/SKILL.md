@@ -8,7 +8,7 @@ description: >
   fixes the Important findings and lists the Minor ones. The pipeline runs it after tech, before handoff.
 argument-hint: "[facts | coverage | consistency | completeness, optional; default all that apply]"
 metadata:
-  version: "0.16.0"
+  version: "0.18.0"
 ---
 
 # /rspec:audit

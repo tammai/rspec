@@ -4,6 +4,8 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-23
+
 ### Added
 
 - **Form sign-in for UI tests** (shared contracts 1.5.0, vendored). When a product's pages sign in only through
