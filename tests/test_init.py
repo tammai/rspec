@@ -1,6 +1,6 @@
 import json, subprocess, unittest, tempfile
 from pathlib import Path
-from helpers import run
+from helpers import project, run, story
 
 class InitSpec(unittest.TestCase):
     def test_monorepo_is_detected_and_spec_goes_to_docs_specs(self):
@@ -64,6 +64,21 @@ class CloneSource(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0, args)
             self.assertNotIn("Traceback", r.stderr)
         self.assertEqual([p.name for p in used.iterdir()], ["notes.txt"])
+
+
+class Help(unittest.TestCase):
+    def test_asking_any_script_for_help_runs_nothing(self):
+        scripts = sorted(p.name for p in (Path(__file__).resolve().parent.parent / "scripts").glob("*.py")
+                         if "def main" in p.read_text(encoding="utf-8"))
+        self.assertGreater(len(scripts), 10)
+        root = project(stories={"F-ISS-01-a.md": story("F-ISS-01")})
+        before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        for name in scripts:
+            for flag in ("--help", "-h"):
+                r = run(name, root, flag)
+                self.assertEqual(r.returncode, 0, name + r.stdout + r.stderr)
+                self.assertIn(name, r.stdout, name)
+        self.assertEqual({p: p.read_bytes() for p in root.rglob("*") if p.is_file()}, before)
 
 
 class Arguments(unittest.TestCase):

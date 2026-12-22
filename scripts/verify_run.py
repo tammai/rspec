@@ -16,7 +16,7 @@ import hashlib, http.client, json, os, re, shutil, ssl, subprocess, sys, urllib.
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
-from rspec_lib import open_layout, criteria, contracts, adapter_problems
+from rspec_lib import help_if_asked, open_layout, criteria, contracts, adapter_problems
 
 RUNNERS = {"http": "http", "e2e": "playwright", "mobile": "maestro", "cli": "cli"}
 TAIL = 300  # runs.jsonl keeps this much of a runner's output; judges read the rest from verify/fail-output/
@@ -147,6 +147,7 @@ def save_output(spec, name, text):
 
 
 def main():
+    help_if_asked(__doc__)
     args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--times"]
     if len(args) != 2:
         sys.exit("usage: verify_run.py <project-root | spec-folder> <test path relative to the spec> [--times 3]")

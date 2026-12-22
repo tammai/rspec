@@ -15,7 +15,7 @@ metadata:
 
 Requires stage `tech` or later (coverage alone works from `discovered`). Reports go to `<spec>/audit/`. The audit rule: only Important findings change the spec; Minor findings are listed, not applied, unless the user asks.
 
-1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/audit_sample.py .` to draw the fact-check sample: for each of `[docs]` `[api]` `[observed]` `[code]` `[inferred]`, `min(25, max(5, 20%))` criteria with a fixed seed (`<spec>/audit/sample.md` for the fact-checker, `sample.json` for the levels).
+1. Only when the fact-check is one of the parts to run (no part named in `$ARGUMENTS`, or `facts` named, or on resume `facts.md` missing): run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/audit_sample.py .` to draw the fact-check sample. A run of other parts leaves the sample alone: a new draw after the stories changed picks other criteria, and the verdicts in `facts.md` no longer match it. The sample: for each of `[docs]` `[api]` `[observed]` `[code]` `[inferred]`, `min(25, max(5, 20%))` criteria with a fixed seed (`<spec>/audit/sample.md` for the fact-checker, `sample.json` for the levels).
 2. Launch **in a single message** (only the parts named in `$ARGUMENTS`, or on resume only those whose report is missing):
    - `rspec:fact-checker` with product, `<spec>`, the sample path, `sources`, `reference.run` and (landscape) `alternatives` from `rspec.json`, the path of `<spec>/features.md` and the plugin root;
    - `rspec:coverage-auditor` with mode `audit`, product, `<spec>`, `sources`, `focus`, `breadth` and the plugin root (it reuses `<spec>/audit/reference.md` from the features stage);

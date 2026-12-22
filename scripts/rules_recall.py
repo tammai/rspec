@@ -10,7 +10,7 @@ Exit 0 whatever the score: the number is a reading, not a gate. Exit 1 on bad ar
 import json, re, sys
 from decimal import Decimal
 from pathlib import Path
-from rspec_lib import contracts, criteria, open_layout, stories
+from rspec_lib import help_if_asked, contracts, criteria, open_layout, stories
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLD = ROOT / "tests" / "fixtures" / "rules-recall" / "gold.yaml"
@@ -101,6 +101,7 @@ def pct(n, d):
 
 
 def main():
+    help_if_asked(__doc__)
     args, model, target = sys.argv[1:], "not given", []
     while args:
         a = args.pop(0)

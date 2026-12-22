@@ -8,7 +8,7 @@ each one into `depends_on` unless it is unknown, Drop, an MVP feature needing a 
 would close a cycle, then removes `also_needs`. Prints JSON: added and skipped (with reasons).
 """
 import json, re, sys
-from rspec_lib import open_layout, priorities, stories, dependencies, find_cycles
+from rspec_lib import help_if_asked, open_layout, priorities, stories, dependencies, find_cycles
 
 
 def set_line(text, key, value):
@@ -26,6 +26,7 @@ def set_line(text, key, value):
 
 
 def main():
+    help_if_asked(__doc__)
     layout, cfg = open_layout(sys.argv[1] if len(sys.argv) > 1 else ".")
     if layout is None:
         print("ERROR no rspec.json found"); sys.exit(1)

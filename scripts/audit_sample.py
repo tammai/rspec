@@ -13,7 +13,7 @@ never does either: not contradicted is not evidence, and retagging it with a sou
 check_spec.py writes the level into the lock.
 """
 import json, math, random, sys
-from rspec_lib import open_layout, table_cells, criteria, contracts
+from rspec_lib import help_if_asked, open_layout, table_cells, criteria, contracts
 
 TAGS = ("docs", "api", "observed", "code", "inferred")
 CONFIRMED = {"SUPPORTED"}
@@ -89,6 +89,7 @@ def levels(spec):
 
 
 def main():
+    help_if_asked(__doc__)
     pos = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] != "--seed"]
     layout, _ = open_layout(pos[0] if pos else ".")
     if layout is None:

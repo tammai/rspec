@@ -8,7 +8,7 @@ after a criterion's last tag (a `repo@commit path:line` citation) unchanged into
 `Failure modes` and `Must never break` sections a story lacks.
 """
 import re, sys
-from rspec_lib import open_layout, stories
+from rspec_lib import help_if_asked, open_layout, stories
 
 HEADING = re.compile(r"^##\s+(.+?)\s*$")
 LOOSE = re.compile(r"^(\s*[-*] (?:\[[ xX]\] )?)(?!~~|\*\*|\[[ xX]\] )(\S.*)$")
@@ -86,6 +86,7 @@ def migrate(text, fid):
 
 
 def main():
+    help_if_asked(__doc__)
     layout, _ = open_layout(sys.argv[1] if len(sys.argv) > 1 else ".")
     if layout is None:
         print("ERROR no rspec.json found. Run /rspec:init first."); sys.exit(1)

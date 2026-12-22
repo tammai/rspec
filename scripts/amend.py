@@ -13,7 +13,7 @@ is configured.
 import json, re, subprocess, sys
 from datetime import date
 from pathlib import Path
-from rspec_lib import open_layout, stories, not_in_reference, contracts
+from rspec_lib import help_if_asked, open_layout, stories, not_in_reference, contracts
 
 SCRIPTS = Path(__file__).resolve().parent
 ID_PREFIX = re.compile(r"^(\s*[-*] (?:\[[ xX]\] )?\*\*[^*]+\*\*)")
@@ -42,6 +42,7 @@ def read_finding(path):
 
 
 def main():
+    help_if_asked(__doc__)
     values = {"--text", "--reason", "--finding"}
     pos = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in values]
     reason, text, new, test = flag("--reason"), flag("--text"), "--new" in sys.argv, "--test" in sys.argv
