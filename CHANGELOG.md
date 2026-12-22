@@ -11,6 +11,10 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 
 ### Changed
 
+- Shared contracts vendored at 1.4.0: an acceptance bundle may hold example addresses on `example.com`,
+  `example.org` or `example.net` (the host exactly). `verify_report.py` used to exit 1 on every seed and test of
+  a product whose records are addresses, such as a bookmark manager. The writing rules and the recorder name the
+  three hosts.
 - `/rspec:verify` launches recorders one at a time when their seeds reset data they share; four at once made one
   recorder's reset wipe another's seed.
 - `/rspec:discover` launches the gap analyst after the landscape scouts have returned, so `research/gaps.md` is

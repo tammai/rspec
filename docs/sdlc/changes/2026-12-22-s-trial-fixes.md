@@ -2,13 +2,14 @@
 
 ## Why
 
-The first unattended run of `/rspec:pipeline --autopilot` with `breadth: landscape` on a real product (Linkding, through the features stage) finished with a clean check, and showed five faults:
+The first unattended run of `/rspec:pipeline --autopilot` with `breadth: landscape` on a real product (Linkding, through the features stage) finished with a clean check, and showed six faults:
 
 - The session ran `init_spec.py --help` to check its usage, and the script created the skeleton.
 - The gap analyst ran in the same batch as the landscape scouts, so `gaps.md` said "no `alt-*.md` file existed when this was written".
 - The audit did not run its coverage part: `/rspec:features` had written `audit/coverage.md`, and `progress.py` counts an audit part as done when its report exists. The summary gave the features-stage figure (88%) against the audit's 90% target.
 - The session reported that git was not permitted and read the code over the web. Reproduced in a headless session with the README's allowed tools: `git clone <url> <dir>` runs; `git -C <dir> rev-parse HEAD` needs approval; `git clone … && git -C … rev-parse HEAD` is refused whole.
 - Verify on a running Linkding 1.47.0 (six features): every seed starts with a reset of both accounts, so recorders launched four at a time would wipe each other's data. The session ran them one at a time by its own judgement; the skill now says so.
+- The bundle check refused example data that is an address: `contracts.check_bundle` failed on any `scheme://` (C4), and a bookmark manager's tests cannot create a bookmark without one, so `verify_report.py` exited 1. Fixed in the canonical contracts (product-rebuild, contracts 1.4.0: `example.com`, `example.org` and `example.net` are data) and vendored here byte-identical.
 
 ## Decisions
 
@@ -24,6 +25,7 @@ The first unattended run of `/rspec:pipeline --autopilot` with `breadth: landsca
 - **AC-001** `init_spec.py --help`, `-h` or an unknown option creates no file; help exits 0 with the usage, an unknown option exits 2.
 - **AC-002** `clone_source.py <url> <folder>` clones and prints the checkout path and its commit; a second run keeps the checkout and prints the same commit; a failed clone or a folder holding other files is one error line and changes nothing.
 - **AC-003** At the audit stage `progress.py` lists `coverage` as pending until `audit/coverage.md` carries the line `mode: audit`.
+- **AC-004** `contracts/v1/` is vendored at 1.4.0: `vendor-check` passes and the lock records contracts 1.4.0.
 
 ## Acceptance tests
 
@@ -31,6 +33,7 @@ The first unattended run of `/rspec:pipeline --autopilot` with `breadth: landsca
 |---|---|
 | AC-001 | test_help_and_unknown_options_create_nothing |
 | AC-003 | tests/test_landscape.py › test_the_features_stage_coverage_report_does_not_count_as_the_audits |
+| AC-004 | tests/test_contracts_vendor.py › test_lock_records_contracts_1_4_0 and the vendor-check test |
 | AC-002 | test_clones_once_and_prints_the_commit_to_pin, test_a_failed_clone_or_a_used_folder_is_one_error_line |
 
 Run: `python3 -m unittest discover tests`
@@ -45,7 +48,6 @@ Run: `python3 -m unittest discover tests`
 
 ## Seen in the trial and left
 
-- **The bundle check refuses example data that is an address.** `contracts.check_bundle` fails on any `scheme://` in a bundle file (C4, "No URL or secret"), and a bookmark manager's tests cannot create a bookmark without one. `verify_report.py` exits 1 for every such line while the levels and manifest are still written. The rule is in the vendored contracts, which this repository does not edit: it needs a change in product-rebuild's contracts (an allowance for example hosts such as `example.com`), then a re-vendor.
 - **UI criteria were not recorded.** The headless session had no Playwright test package and may not install one, so `acceptance/e2e/` and the Playwright path of `verify_run.py` are still untried on a real product.
 - **The reset seed calls an operation the contract lacks** (`DELETE /api/tags/{id}/`). That matters only with an adapter, where `verify_run.py` refuses it.
 
