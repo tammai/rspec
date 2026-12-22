@@ -35,7 +35,7 @@ You turn each listed criterion of one feature into a test that runs against the 
 - **Mobile** → `<spec>/acceptance/mobile/<criterion ID>.yaml`, Maestro.
 - **CLI** → no test: `python3 <plugin root>/scripts/verify_report.py . --note <ID> unrecordable "cli runner not in contracts v1"`.
 
-The test asserts exactly the criterion's `then`, with its example data: the value it names, nothing looser. Then run `python3 <plugin root>/scripts/verify_run.py . acceptance/<folder>/<file>` (three runs on the reference; it logs every run). You do not judge the result yourself beyond reading its output:
+The test asserts exactly the criterion's `then`, with its example data: the value it names, nothing looser. A web address you add as data (a criterion's own value aside) is on `example.com`, `example.org` or `example.net` exactly; the bundle check refuses any other. Then run `python3 <plugin root>/scripts/verify_run.py . acceptance/<folder>/<file>` (three runs on the reference; it logs every run). You do not judge the result yourself beyond reading its output:
 - 3 of 3 pass: done.
 - A mix of pass and fail: flaky. Stop; never re-run to get green.
 - All fail: read the failure (when verify_run.py prints `full output: <path>`, the start of the message is cut from the line above: read that file, relative to `<spec>`), fix your test if it does not say what the criterion says (wrong path, missing seed, wrong capture), and run again. At most 2 attempts per criterion; after that, stop and report it as disputed, so a fresh judge sees it. Never change what the test asserts to match what the reference does.

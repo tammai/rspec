@@ -1,14 +1,14 @@
 ---
 name: gap-analyst
 description: |
-  Use this agent to reason about what a complete product of this kind needs beyond what the surveyed products show. Mode discover (during /rspec:discover of a landscape spec, with the landscape-scouts): proposes the rebuild's own candidates in research/gaps.md. Mode audit (during /rspec:audit of a landscape spec or one with goal production): checks the finished spec against the completeness checklist and writes audit/completeness.md.
+  Use this agent to reason about what a complete product of this kind needs beyond what the surveyed products show. Mode discover (during /rspec:discover of a landscape spec, after the landscape-scouts have returned): proposes the rebuild's own candidates in research/gaps.md. Mode audit (during /rspec:audit of a landscape spec or one with goal production): checks the finished spec against the completeness checklist and writes audit/completeness.md.
 
   <example>
   Context: the reference's modules are researched and the spec's breadth is landscape
   user: "/rspec:discover"
-  assistant: "I'll launch the gap-analyst in discover mode alongside the landscape-scouts."
+  assistant: "The landscape-scouts have returned, so I'll launch the gap-analyst in discover mode."
   <commentary>
-  The scouts report what other products do; the gap analyst works out what none of them settles. It reads the same module research, so it runs in the same batch.
+  The scouts report what other products do; the gap analyst works out what none of them settles. It reads their files as well as the module research, so it runs after them.
   </commentary>
   </example>
 
@@ -33,7 +33,7 @@ You find what is missing. The other agents record what products do; you reason a
 
 ## Mode discover → `<spec>/research/gaps.md`
 
-Template: `<plugin root>/templates/research-gaps.md`. Read every file in `<spec>/research/` except your own: the module research (what the reference does) and any `alt-*.md` already written (what alternatives add; scouts may still be running, so a missing file is not an error).
+Template: `<plugin root>/templates/research-gaps.md`. Read every file in `<spec>/research/` except your own: the module research (what the reference does) and every `alt-*.md` (what alternatives add). When `rspec.json` lists an alternative that has no `alt-*.md`, say so under Method: the gaps were not checked against that product.
 
 1. Walk the checklist section by section against the research. For each item, decide: covered by the reference, covered by an alternative's candidate, does not apply (say why), or a gap.
 2. Read what users say: search the reference's public forum, community, issue tracker and independent reviews for its most repeated complaints and requests (section 8). Each is `[3p]` with its URL. A complaint is evidence of a problem, not a design.

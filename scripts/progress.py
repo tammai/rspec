@@ -48,6 +48,16 @@ def landscape_research(docs, cfg):
     return out if (docs / "research" / "gaps.md").exists() else out + ["gaps"]
 
 
+def audit_part_done(report, part):
+    """Whether the audit wrote this report. coverage.md is first written at the features stage, before there are
+    stories or contracts to cover, so only one marked `mode: audit` counts."""
+    if not report.exists():
+        return False
+    if part != "coverage":
+        return True
+    return any(l.strip().lower() == "mode: audit" for l in report.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+
+
 def verify_pending(docs, cfg, scoped):
     """What /rspec:verify still has to do: `decide` (no reference kind yet), the module codes holding a criterion in
     verify scope with no run and no outcome yet, then `report`; [] once verify/summary.md exists or the reference
@@ -117,7 +127,7 @@ def main():
         parts = ["facts", "coverage", "consistency"]
         if cfg.get("breadth") == "landscape" or cfg.get("goal") == "production":
             parts.append("completeness")
-        pending = [p for p in parts if not (docs / "audit" / f"{p}.md").exists()] or ["summary"]
+        pending = [p for p in parts if not audit_part_done(docs / "audit" / f"{p}.md", p)] or ["summary"]
     elif nxt == "handoff" and verify_pending(docs, cfg, scoped):
         # verify runs between the audit and handoff; `reference.run.kind: none` skips it
         nxt, pending = "verify", verify_pending(docs, cfg, scoped)

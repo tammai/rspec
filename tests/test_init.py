@@ -1,4 +1,4 @@
-import json, unittest, tempfile
+import json, subprocess, unittest, tempfile
 from pathlib import Path
 from helpers import run
 
@@ -40,6 +40,41 @@ class InitSpec(unittest.TestCase):
         self.assertIn(".gitattributes", json.loads(r.stdout)["kept"] + json.loads(first.stdout)["updated"])
         self.assertEqual((root / ".gitattributes").read_bytes(),
                          b"*.png binary\ndocs/criteria.lock.json text eol=lf\n")
+
+class CloneSource(unittest.TestCase):
+    def test_clones_once_and_prints_the_commit_to_pin(self):
+        origin, target = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp()) / "code"
+        git = ["git", "-C", str(origin), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(git + ["init", "-q"], check=True)
+        (origin / "app.py").write_text("print(1)\n", encoding="utf-8")
+        subprocess.run(git + ["add", "."], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "first"], check=True)
+        head = subprocess.run(git + ["rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        first = json.loads(run("clone_source.py", origin.as_uri(), target).stdout)
+        self.assertEqual((first["commit"], first["cloned"], Path(first["checkout"])), (head, True, target.resolve()))
+        self.assertTrue((target / "app.py").exists())
+        again = json.loads(run("clone_source.py", origin.as_uri(), target).stdout)
+        self.assertEqual((again["commit"], again["cloned"]), (head, False))
+
+    def test_a_failed_clone_or_a_used_folder_is_one_error_line(self):
+        used = Path(tempfile.mkdtemp())
+        (used / "notes.txt").write_text("x", encoding="utf-8")
+        for args in ([Path(tempfile.mkdtemp()).as_uri(), Path(tempfile.mkdtemp()) / "code"], ["https://example.invalid/x", used], ["only-one"]):
+            r = run("clone_source.py", *args)
+            self.assertNotEqual(r.returncode, 0, args)
+            self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual([p.name for p in used.iterdir()], ["notes.txt"])
+
+
+class Arguments(unittest.TestCase):
+    def test_help_and_unknown_options_create_nothing(self):
+        for args, code in ((["--help"], 0), (["-h"], 0), (["--bredth", "landscape"], 2), (["--dry-run"], 2)):
+            root = Path(tempfile.mkdtemp())
+            r = run("init_spec.py", root, *args)
+            self.assertEqual(r.returncode, code, args)
+            self.assertEqual(list(root.iterdir()), [], args)
+        self.assertIn("Usage: init_spec.py", run("init_spec.py", "--help").stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

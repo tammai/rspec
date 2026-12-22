@@ -172,8 +172,10 @@ Headless, with no terminal:
 
 ```
 claude -p "/rspec:pipeline --autopilot rspec-autopilot.json" \
-  --allowedTools Skill Agent WebSearch WebFetch Read Write Edit Glob Grep "Bash(python3:*)" "Bash(python:*)" "Bash(git clone:*)"
+  --allowedTools Skill Agent WebSearch WebFetch Read Write Edit Glob Grep "Bash(python3:*)" "Bash(python:*)"
 ```
+
+Cloning an open-source product's code goes through `scripts/clone_source.py`, so `python3` is the only command a headless run needs; `git` must be installed.
 
 The build stage also needs whatever sdlc runs (git, your package manager, tests); allow those too, or stop at `--until handoff` and build interactively. For a run longer than one session, use `/loop /rspec:pipeline continue`.
 

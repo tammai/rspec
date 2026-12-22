@@ -4,6 +4,36 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/clone_source.py <repository URL> <folder>` clones an open-source product's code and prints the commit
+  to pin. `/rspec:init` uses it for the reference and for each open-source alternative.
+
+### Changed
+
+- Shared contracts vendored at 1.4.0: an acceptance bundle may hold example addresses on `example.com`,
+  `example.org` or `example.net` (the host exactly). `verify_report.py` used to exit 1 on every seed and test of
+  a product whose records are addresses, such as a bookmark manager. The writing rules and the recorder name the
+  three hosts.
+- `/rspec:verify` launches recorders one at a time when their seeds reset data they share; four at once made one
+  recorder's reset wipe another's seed.
+- `/rspec:discover` launches the gap analyst after the landscape scouts have returned, so `research/gaps.md` is
+  checked against what the alternatives add. It used to run beside them and read none of their files.
+
+### Fixed
+
+- A headless run could not read an open-source product's code: the allowed tools let `git clone` through but not
+  the command that pins the commit, and a chained command is refused whole, so the session fell back to the web
+  view. The README's allowed tools no longer need `git`.
+- `verify_report.py` kept a criterion under Disputes or Unrecordable after it was recorded to level 2; a note
+  on a criterion now at level 2 no longer appears.
+- `/rspec:audit` never ran its coverage part: `/rspec:features` had already written `audit/coverage.md`, so
+  `progress.py` took it as done and the audit reported the figure from before the stories and contracts existed.
+  The coverage auditor now writes `mode: features` or `mode: audit` on the report's second line, and only an
+  audit-mode report counts.
+- `init_spec.py --help` (and any option it does not know) created the spec skeleton. It now prints its usage, or
+  refuses the unknown option, and creates nothing.
+
 ## [0.16.0] - 2026-12-22
 
 ### Added

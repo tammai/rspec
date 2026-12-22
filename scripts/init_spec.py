@@ -42,9 +42,17 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
+OPTIONS = ("--layout", "--name", "--track", "--strategy", "--breadth")
+
+
 def main():
-    positional = [a for i, a in enumerate(sys.argv[1:], 1)
-                  if not a.startswith("--") and sys.argv[i - 1] not in ("--layout", "--name", "--track", "--strategy", "--breadth")]
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__.strip()); sys.exit(0)
+    # Nothing is created for an option this script does not know: a typo must not leave a half-configured spec.
+    unknown = [a for a in sys.argv[1:] if a.startswith("-") and a.split("=")[0] not in OPTIONS]
+    if unknown:
+        print(f"ERROR unknown option {unknown[0]}; the options are {', '.join(OPTIONS)}"); sys.exit(2)
+    positional = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in OPTIONS]
     root = Path(positional[0] if positional else ".")
     breadth = option("--breadth", "reference")
     if breadth not in BREADTHS:
