@@ -271,6 +271,14 @@ class Verify(unittest.TestCase):
         log.write_text(json.dumps(line) + "\n", encoding="utf-8")
         self.assertNotIn(cid, self.plan().get("F-TSK-01", []))
 
+    def test_a_note_on_a_criterion_since_recorded_to_level_2_leaves_the_summary(self):
+        self.script("verify_report.py", "--note", "F-TSK-02.AC3", "unseedable", "no seed step can set it")
+        self.script("verify_report.py")
+        self.assertIn("- F-TSK-02.AC3: unseedable", self.summary())
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        self.script("verify_report.py")
+        self.assertNotIn("- F-TSK-02.AC3: unseedable", self.summary())
+
     def test_a_hidden_criterion_whose_text_changed_is_not_level_2(self):
         self.record("F-TSK-02.AC3.yaml", LIST)
         self.script("verify_report.py")

@@ -252,9 +252,11 @@ def main():
                 "The criterion's text changed after its test was hidden, so that test proves the old wording. The "
                 "test is outside this bundle and cannot be re-recorded here: re-draw the holdout (product-rebuild), "
                 "then run `/rspec:verify --only <ID>`.", ""] + [f"- {r['id']}: {r['last']['test']}" for r in stale]
-    disputes = [o for o in outcomes.values() if o["outcome"] in ("spec-wrong", "test-wrong", "unrecordable")]
+    # A criterion recorded to level 2 since its note was written has no open dispute and no level 1 reason left.
+    open_notes = [o for o in outcomes.values() if o["criterion"] not in levels]
+    disputes = [o for o in open_notes if o["outcome"] in ("spec-wrong", "test-wrong", "unrecordable")]
     out += ["", "## Disputes", ""] + ([f"- {o['criterion']}: {o['outcome']}, {o['reason']}" for o in disputes] or ["- none"])
-    level1 = [o for o in outcomes.values() if o["outcome"] in ("unrecordable", "unseedable", "read-only reference")]
+    level1 = [o for o in open_notes if o["outcome"] in ("unrecordable", "unseedable", "read-only reference")]
     out += ["", "## Unrecordable (level 1)", ""] + ([f"- {o['criterion']}: {o['outcome']}, {o['reason']}" for o in level1]
                                                     or ["- none"])
     (spec / "verify" / "summary.md").write_text("\n".join(out) + "\n", encoding="utf-8")

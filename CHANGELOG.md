@@ -25,6 +25,8 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 - A headless run could not read an open-source product's code: the allowed tools let `git clone` through but not
   the command that pins the commit, and a chained command is refused whole, so the session fell back to the web
   view. The README's allowed tools no longer need `git`.
+- `verify_report.py` kept a criterion under Disputes or Unrecordable after it was recorded to level 2; a note
+  on a criterion now at level 2 no longer appears.
 - `/rspec:audit` never ran its coverage part: `/rspec:features` had already written `audit/coverage.md`, so
   `progress.py` took it as done and the audit reported the figure from before the stories and contracts existed.
   The coverage auditor now writes `mode: features` or `mode: audit` on the report's second line, and only an
