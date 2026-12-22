@@ -194,31 +194,149 @@ class Verify(unittest.TestCase):
         test.write_text(LIST + "# edited, never run\n", encoding="utf-8")
         self.assertNotIn("F-TSK-02.AC3", report(lines))
 
-    def test_plan_lists_mvp_criteria_still_to_record(self):
-        self.record("F-TSK-02.AC3.yaml", LIST)
+    def plan(self, *args):
+        r = self.script("verify_report.py", "--plan", *args)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return json.loads(r.stdout)["features"]
 
-        def plan(*args):
-            r = self.script("verify_report.py", "--plan", *args)
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            return json.loads(r.stdout)["features"]
-        default = plan()
-        self.assertEqual(sorted(default), ["F-TSK-01", "F-TSK-02"])
-        self.assertNotIn("F-TSK-02.AC3", default["F-TSK-02"])
-        self.assertIn("F-TSK-03", plan("--scope", "full"))
-        self.assertEqual(plan("--only", "F-TSK-03.AC1"), {"F-TSK-03": ["F-TSK-03.AC1"]})
-        self.assertFalse((self.root / "docs" / "verify" / "levels.json").exists())
-        here = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify_report.py"), "--plan", "--scope", "full"],
+    def here(self, *args):
+        """verify_report.py with no root argument, run from the project folder."""
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "verify_report.py"), *args],
                               capture_output=True, text=True, env=self.env, cwd=self.root)
-        self.assertIn("F-TSK-03", json.loads(here.stdout)["features"], here.stdout + here.stderr)
-        self.assertNotEqual(self.script("verify_report.py", "--plan", "--only").returncode, 0)
-        self.assertNotEqual(self.script("verify_report.py", "--plan", "--only", "").returncode, 0)
-        self.assertNotEqual(self.script("verify_report.py", "--plan", "--scope=full").returncode, 0)
-        self.script("verify_report.py")
+
+    def hide(self, cid="F-TSK-02.AC3"):
+        """Mark the criterion's manifest entry hidden and move its test away, as product-rebuild's holdout does."""
         bundle = self.root / "docs" / "acceptance"
         manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-        manifest["tests"][0]["visibility"] = "hidden"
-        (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-        self.assertNotIn("F-TSK-02.AC3", plan("--only", "F-TSK-02")["F-TSK-02"])
+        for t in manifest["tests"]:
+            if t["criterion"] == cid:
+                t["visibility"] = "hidden"
+                (bundle / t["path"]).unlink()
+        (bundle / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    def summary(self):
+        return (self.root / "docs" / "verify" / "summary.md").read_text(encoding="utf-8")
+
+    def test_plan_lists_mvp_criteria_still_to_record(self):
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        default = self.plan()
+        self.assertEqual(sorted(default), ["F-TSK-01", "F-TSK-02"])
+        self.assertNotIn("F-TSK-02.AC3", default["F-TSK-02"])
+        self.assertFalse((self.root / "docs" / "verify" / "levels.json").exists())
+
+    def test_plan_scope_full_adds_later_features(self):
+        self.assertIn("F-TSK-03", self.plan("--scope", "full"))
+        self.assertIn("F-TSK-03", self.plan("--scope=full"))
+        self.assertNotEqual(self.script("verify_report.py", "--plan", "--scope", "all").returncode, 0)
+
+    def test_plan_only_names_features_or_criteria(self):
+        self.assertEqual(self.plan("--only", "F-TSK-03.AC1"), {"F-TSK-03": ["F-TSK-03.AC1"]})
+        self.assertEqual(sorted(self.plan("--only", "F-TSK-01,F-TSK-03.AC1")), ["F-TSK-01", "F-TSK-03"])
+        self.assertEqual(sorted(self.plan("--only", "F-TSK-01,", "F-TSK-03.AC1")), ["F-TSK-01", "F-TSK-03"])
+        for bad in (["--only"], ["--only", ""], ["--only", " , "], ["--only", "F-NOP-01"]):
+            self.assertNotEqual(self.script("verify_report.py", "--plan", *bad).returncode, 0, bad)
+
+    def test_plan_never_lists_a_hidden_criterion(self):
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        self.script("verify_report.py")
+        self.hide()
+        self.assertNotIn("F-TSK-02.AC3", self.plan("--only", "F-TSK-02")["F-TSK-02"])
+
+    def test_the_root_may_be_left_out(self):
+        self.assertIn("F-TSK-03", json.loads(self.here("--plan", "--scope", "full").stdout)["features"])
+        r = self.here("--note", "F-TSK-01.AC1", "unrecordable", "no page shows it")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.root / "docs" / "verify" / "outcomes.jsonl").exists())
+
+    def test_a_note_names_a_known_outcome_and_criterion(self):
+        for args in (["F-TSK-01.AC1", "maybe", "x"], ["F-NOP-01.AC1", "unrecordable", "x"], ["F-TSK-01.AC1", "unrecordable"]):
+            r = self.script("verify_report.py", "--note", *args)
+            self.assertNotEqual(r.returncode, 0, args)
+            self.assertNotIn("Traceback", r.stderr)
+        self.assertFalse((self.root / "docs" / "verify" / "outcomes.jsonl").exists())
+
+    def test_a_reason_noted_for_an_older_text_no_longer_counts(self):
+        cid = self.plan()["F-TSK-01"][0]
+        self.script("verify_report.py", "--note", cid, "unrecordable", "no page shows it")
+        self.assertNotIn(cid, self.plan().get("F-TSK-01", []))
+        self.script("verify_report.py")
+        self.assertIn(f"- {cid}: unrecordable", self.summary())
+        log = self.root / "docs" / "verify" / "outcomes.jsonl"
+        line = json.loads(log.read_text(encoding="utf-8"))
+        log.write_text(json.dumps(dict(line, text_sha256="0" * 64)) + "\n", encoding="utf-8")
+        self.assertIn(cid, self.plan()["F-TSK-01"])
+        self.script("verify_report.py")
+        self.assertNotIn(f"- {cid}: unrecordable", self.summary())
+        del line["text_sha256"]  # a log written before notes carried the hash
+        log.write_text(json.dumps(line) + "\n", encoding="utf-8")
+        self.assertNotIn(cid, self.plan().get("F-TSK-01", []))
+
+    def test_a_hidden_criterion_whose_text_changed_is_not_level_2(self):
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        self.script("verify_report.py")
+        self.hide()
+        levels = self.root / "docs" / "verify" / "levels.json"
+        data = json.loads(levels.read_text(encoding="utf-8"))
+        data["criteria"]["F-TSK-02.AC3"]["text_sha256"] = "0" * 64  # the last report saw another wording
+        levels.write_text(json.dumps(data), encoding="utf-8")
+        r = self.script("verify_report.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("F-TSK-02.AC3", json.loads(levels.read_text(encoding="utf-8"))["criteria"])
+        self.assertIn("- F-TSK-02.AC3: acceptance/http/F-TSK-02.AC3.yaml", self.summary().split("## Hidden test, text changed")[1])
+        manifest = json.loads((self.root / "docs" / "acceptance" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual([t["visibility"] for t in manifest["tests"]], ["hidden"])
+        self.script("verify_report.py")
+        self.assertIn("## Hidden test, text changed", self.summary())  # it stays so until the holdout is redrawn
+
+    def test_a_rerun_keeps_the_order_of_a_mixed_manifest(self):
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        self.record("F-TSK-01.AC1.yaml", self.TASKS_ANY.replace("F-TSK-02.AC3", "F-TSK-01.AC1"))
+        self.script("verify_report.py")
+        path = self.root / "docs" / "acceptance" / "manifest.json"
+        first = [t["criterion"] for t in json.loads(path.read_text(encoding="utf-8"))["tests"]]
+        self.assertEqual(len(first), 2)
+        self.hide(first[0])
+        before = path.read_bytes()
+        r = self.script("verify_report.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_an_open_test_for_a_hidden_criterion_is_warned(self):
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        self.script("verify_report.py")
+        self.hide()
+        self.assertNotIn("WARN", self.script("verify_report.py").stdout)
+        self.record("F-TSK-02.AC3.yaml", LIST)
+        r = self.script("verify_report.py")
+        self.assertIn("WARN  acceptance/http/F-TSK-02.AC3.yaml: F-TSK-02.AC3 has a hidden test", r.stdout)
+        manifest = json.loads((self.root / "docs" / "acceptance" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual([t["visibility"] for t in manifest["tests"]], ["hidden"])
+
+    def test_a_damaged_manifest_is_one_error_line(self):
+        path = self.root / "docs" / "acceptance" / "manifest.json"
+        for damaged in ("{not json", "[]", '{"tests": [{"visibility": "hidden"}]}', '{"tests": ["x"]}'):
+            path.write_text(damaged, encoding="utf-8")
+            for args in ([], ["--plan"]):
+                r = self.script("verify_report.py", *args)
+                self.assertNotEqual(r.returncode, 0, damaged)
+                self.assertIn("restore it from git, or delete it to rebuild it from the run log", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(path.read_text(encoding="utf-8"), damaged)
+
+    def test_playwright_gets_the_test_path_as_an_escaped_pattern(self):
+        bin_dir = Path(tempfile.mkdtemp())
+        out = bin_dir / "argv.txt"
+        code = f"import sys; open(r'{out}', 'w').write(sys.argv[-1])"
+        (bin_dir / "npx").write_text(f'#!/bin/sh\n"{sys.executable}" -c "{code}" "$@"\n', encoding="utf-8")
+        (bin_dir / "npx").chmod(0o755)
+        (bin_dir / "npx.cmd").write_text(f'@"{sys.executable}" -c "{code}" %*\r\n', encoding="utf-8")
+        self.env["PATH"] = str(bin_dir) + os.pathsep + self.env["PATH"]
+        (self.root / "docs" / "acceptance" / "e2e").mkdir()
+        (self.root / "docs" / "acceptance" / "e2e" / "F-TSK-02.AC3.spec.ts").write_text("// ui\n", encoding="utf-8")
+        self.script("verify_run.py", "acceptance/e2e/F-TSK-02.AC3.spec.ts", "--times", "1")
+        pattern = out.read_text(encoding="utf-8")
+        self.assertNotIn("\\\\", pattern)
+        self.assertTrue(pattern.endswith(r"docs/acceptance/e2e/F\-TSK\-02\.AC3\.spec\.ts"), pattern)
 
     TASKS_ANY = ("criterion: F-TSK-02.AC3\nsteps:\n"
                  "  - request: {method: GET, path: /api/tasks, account: MEMBER}\n    expect: {status: 200}\n")

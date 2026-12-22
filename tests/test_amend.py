@@ -45,7 +45,7 @@ class Amend(unittest.TestCase):
         self.assertIn(f"- [ ] **F-ISS-01.AC1** {NEW_TEXT}", self.story.read_text(encoding="utf-8"))
         self.assertIn("F-ISS-01.AC1: builder: order unclear", self.changelog())
         self.assertEqual(self.level()["level"], 0)
-        self.assertIn("/rspec:verify --only F-ISS-01", r.stdout)
+        self.assertIn("next: /rspec:verify --only F-ISS-01.AC1\n", r.stdout)
         before = self.story.read_bytes()
         bad = run("amend.py", self.root, "F-ISS-01.AC1", "--text", "The list is sorted.", "--reason", "x")
         self.assertEqual(bad.returncode, 1, bad.stdout)

@@ -54,7 +54,7 @@ For each criterion a recorder reports `disputed`, launch a fresh `rspec:verify-j
 
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py .`: it decides level 2 (three passes in a row on one reference build, with the criterion's current text) and `flaky` (a pass and a fail on the same build and the same test content: runs of an earlier version of the test file do not count; kept out of level 2), and writes `<spec>/verify/summary.md`, `<spec>/verify/levels.json` and `<spec>/acceptance/manifest.json`. Then run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_spec.py .`, which writes level 2 into `criteria.lock.json`; fix errors. `local`: run `stop`, or end the background process. With an `adapter` (any kind), run `adapter.stop` or end its process too. Delete `<spec>/verify/fail-output/` once the disputes are judged: it is git-ignored, but it can hold tokens. Add a line to `<changelog>`.
 
-Reply with the summary's table rows and target line copied from `summary.md`, the flaky criteria, the disputes with their verdicts, and the unrecordable reasons. Target: MVP level 2 at least 90% for `local`; report only for `url`.
+Reply with the summary's table rows and target line copied from `summary.md`, the flaky criteria, the disputes with their verdicts, and the unrecordable reasons. Pass on every `WARN` line the report printed, and the summary's `Hidden test, text changed` section when it has one: those criteria are below level 2 until the holdout is redrawn (product-rebuild) and they are recorded again. Target: MVP level 2 at least 90% for `local`; report only for `url`.
 
 ## Cost controls
 

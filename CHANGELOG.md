@@ -40,6 +40,27 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
   tables without it still parse.
 - An audit already under way on a goal `production` spec gains the `completeness` part; a finished audit
   (`audit/summary.md` exists) is not reopened.
+- `amend.py` names the criterion in its `next: /rspec:verify --only <ID>` line, so one amend re-records one
+  criterion instead of its whole feature.
+- `verify_report.py` reads its arguments with argparse: the project root may be left out before any option
+  (`--note` no longer takes its values for the root), `--only` takes IDs separated by commas or spaces, and
+  `--scope=full` is accepted.
+- `verify_report.py --note` refuses a criterion ID that is not in the stories, and records the criterion's text
+  hash. A level 1 reason noted for an earlier wording no longer keeps an amended criterion out of the plan or in
+  the summary. Lines written before this release carry no hash and count as before.
+- A criterion whose test product-rebuild's holdout hid is level 2 only while its text is the one the last report
+  saw. After an amend or a hand edit it is listed under `Hidden test, text changed` in the summary and leaves
+  `verify/levels.json`, until the holdout is redrawn and the criterion recorded again.
+
+### Fixed
+
+- `verify_report.py` keeps each manifest entry where it was, so re-running it on a manifest with hidden entries
+  no longer reorders the committed file.
+- `verify_report.py` warns when an open test was recorded for a criterion that has a hidden entry; the hidden
+  entry stays and the open test is left out, as before.
+- A damaged `acceptance/manifest.json` error also says the file can be deleted and rebuilt from the run log.
+- `verify_run.py` gives Playwright the test path as an escaped forward-slash pattern. Playwright reads the
+  argument as a regular expression, so a Windows path's backslashes matched no file.
 
 ## [0.15.1] - 2026-11-17
 
