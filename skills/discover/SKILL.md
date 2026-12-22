@@ -8,7 +8,7 @@ description: >
   each alternative (landscape-scout) and what none of them settles (gap-analyst).
 argument-hint: "[landscape, optional: research only the alternatives and gaps of an existing spec]"
 metadata:
-  version: "0.9.3"
+  version: "0.16.0"
 ---
 
 # /rspec:discover

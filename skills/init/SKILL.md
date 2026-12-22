@@ -9,7 +9,7 @@ description: >
   monorepo layout). Also adds alternatives to an existing spec ("also look at Plane").
 argument-hint: <product name or kind of product>
 metadata:
-  version: "0.11.0"
+  version: "0.16.0"
 ---
 
 # /rspec:init

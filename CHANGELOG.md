@@ -4,6 +4,8 @@ All notable changes to the rspec plugin. Format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
 ### Added
 
 - **Landscape specs.** A spec no longer has to stop at the one product it describes. With `breadth: landscape` in
